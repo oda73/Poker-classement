@@ -1,0 +1,568 @@
+# -*- coding: utf-8 -*-
+"""Classement de poker - version bac à sable (Flask + SQLite)."""
+import re
+import sqlite3
+from collections import defaultdict
+from contextlib import closing
+from datetime import date
+
+from flask import Flask, request, redirect, render_template_string, abort
+
+DB = "poker.db"
+app = Flask(__name__)
+
+# ---------- Base de données ----------
+
+def db():
+    conn = sqlite3.connect(DB)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def _colonnes(c, table):
+    return {row["name"] for row in c.execute(f"PRAGMA table_info({table})")}
+
+def init_db():
+    with closing(db()) as c, c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS joueurs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nom TEXT UNIQUE NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS resultats (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            jour TEXT NOT NULL,          -- AAAA-MM-JJ
+            joueur_id INTEGER NOT NULL REFERENCES joueurs(id),
+            points INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS soirees (
+            jour TEXT PRIMARY KEY,       -- AAAA-MM-JJ (même clé que resultats.jour)
+            lieu TEXT DEFAULT '',
+            nb_joueurs INTEGER DEFAULT 0,
+            gain1 INTEGER,               -- gains du 1er, 2e, 3e (entiers uniquement)
+            gain2 INTEGER,
+            gain3 INTEGER,
+            faits TEXT DEFAULT ''        -- faits marquants
+        );
+        """)
+        # Migration douce : kills et recaves sur chaque résultat
+        # (1 kill = +1 point, 1 recave = -1 point, comptés en fin de partie)
+        cols = _colonnes(c, "resultats")
+        if "kills" not in cols:
+            c.execute("ALTER TABLE resultats ADD COLUMN kills INTEGER NOT NULL DEFAULT 0")
+        if "recaves" not in cols:
+            c.execute("ALTER TABLE resultats ADD COLUMN recaves INTEGER NOT NULL DEFAULT 0")
+        # Migration douce : créer une fiche soirée pour chaque date déjà saisie
+        c.execute("INSERT OR IGNORE INTO soirees (jour) SELECT DISTINCT jour FROM resultats")
+
+# Créée au chargement du module (et pas seulement dans __main__),
+# pour que ça marche aussi avec gunicorn / flask run.
+init_db()
+
+# ---------- Points effectifs ----------
+
+def points_effectifs_sql():
+    return "r.points + r.kills - r.recaves"
+
+def detail_kills_recaves(points, kills, recaves):
+    """« 12 +2 −1 » : points de base, puis bonus kills et malus recaves."""
+    d = str(points)
+    if kills:
+        d += f" +{kills}"
+    if recaves:
+        d += f" −{recaves}"
+    return d
+
+# ---------- Gabarit commun ----------
+
+NAV = ('<div class="nav">'
+       '<a href="/">&#x1F3C6; Classement</a>'
+       '<a href="/soirees">&#x1F4C5; Soirées</a>'
+       '<a href="/joueur">&#x1F464; Joueurs</a>'
+       '</div>')
+
+HEAD = """
+<!doctype html>
+<html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ titre }}</title>
+<style>
+ body{font-family:sans-serif;max-width:520px;margin:20px auto;padding:0 10px}
+ table{width:100%;border-collapse:collapse}
+ td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left}
+ .podium td:first-child{font-weight:bold}
+ form{margin:24px 0;padding:12px;background:#f5f5f5;border-radius:8px}
+ label{display:block;margin-top:8px}
+ input,select,textarea,button{padding:8px;margin:4px 0;width:100%;box-sizing:border-box}
+ textarea{font-family:inherit;min-height:70px}
+ button{background:#2c7be5;color:#fff;border:0;border-radius:6px;cursor:pointer}
+ h2{margin-top:32px;font-size:1.1em}
+ .nav{margin:0 0 16px;display:flex;flex-wrap:wrap;gap:6px 14px}
+ .nav a{text-decoration:none;color:#2c7be5;font-weight:bold}
+ .info{color:#555;font-size:.92em;margin:6px 0}
+ .gains{background:#fff8e1;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em}
+ .faits{background:#eef5ff;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em}
+ .petit a{color:#2c7be5;font-size:.9em}
+ a.bouton{display:block;text-align:center;background:#2c7be5;color:#fff;padding:10px;border-radius:6px;text-decoration:none;font-weight:bold;margin:12px 0}
+ .ligne{display:flex;gap:6px;align-items:center}
+ .ligne select{flex:2}
+ .ligne input{flex:1}
+ .ligne input.kr{flex:none;width:58px}
+ .ligne .suppr{width:44px;flex:none;background:#c0392b}
+ button.secondaire{background:#6c757d}
+ fieldset{border:1px solid #ccc;border-radius:8px;margin:12px 0;padding:8px 10px}
+ legend{font-weight:bold;padding:0 6px}
+ .erreur{color:#c0392b;background:#fdecea;border-radius:8px;padding:8px 10px;margin:6px 0;font-weight:bold}
+ form.mini{display:flex;gap:6px;align-items:center;margin:0;padding:0;background:none;border-radius:0}
+ .mini input{margin:0;flex:1}
+ .mini button{width:auto;margin:0;flex:none}
+ button.rouge{background:#c0392b}
+ td.act{width:1%;white-space:nowrap}
+ .kr-det{color:#888;font-size:.85em;white-space:nowrap}
+ :root{color-scheme:light dark}
+ @media (prefers-color-scheme: dark){
+  body{background:#121212;color:#e8e8e8}
+  form,form.mini{color:inherit}
+  form{background:#1e1e1e}
+  form.mini{background:none}
+  td,th{border-bottom-color:#333}
+  input,select,textarea{background:#2a2a2a;color:#eee;border:1px solid #444}
+  input::placeholder,textarea::placeholder{color:#888}
+  .info{color:#aaa}
+  .gains{background:#3a3220}
+  .faits{background:#1f2a3a}
+  fieldset{border-color:#444}
+  .erreur{background:#3a1f1c;color:#ff8a80}
+  .nav a,.petit a,.info a{color:#6ea8ff}
+  a.bouton{color:#fff}
+  .kr-det{color:#999}
+ }
+</style>
+{{ nav|safe }}
+"""
+
+def page(titre, corps, **ctx):
+    """Assemble l'en-tête commun et le corps de la page (autoescape Jinja actif)."""
+    return render_template_string(HEAD + corps, titre=titre, nav=NAV, **ctx)
+
+# ---------- Page : classement général ----------
+
+CLASSEMENT = """
+<h1>&#x1F3C6; Classement de la saison</h1>
+<form method="get" action="/">
+  <label>Saison
+    <select name="saison" onchange="this.form.submit()">
+      <option value="">Toutes les saisons</option>
+      {% for s in saisons %}
+      <option value="{{ s }}" {% if s == saison %}selected{% endif %}>Saison {{ s }}</option>
+      {% endfor %}
+    </select>
+  </label>
+</form>
+<table>
+<tr><th>#</th><th>Joueur</th><th>Points</th><th>Soirées</th><th>Gain total</th></tr>
+{% for i, nom, pts, nb, gain in lignes %}
+<tr class="podium"><td>{{ i }}</td><td>{{ nom }}</td><td>{{ pts }}</td><td>{{ nb }}</td><td>{{ gain }} &euro;</td></tr>
+{% else %}
+<tr><td colspan="5">Aucun résultat pour l'instant</td></tr>
+{% endfor %}
+</table>
+<p class="info">Points = somme des points de chaque soirée + 1 par kill − 1 par recave.</p>
+"""
+
+def saison_de(jour):
+    y, m = int(jour[:4]), int(jour[5:7])
+    return f"{y - 1}-{y}" if m < 9 else f"{y}-{y + 1}"
+
+@app.route("/")
+def classement():
+    with closing(db()) as c:
+        rows = c.execute("""
+            SELECT r.jour, j.nom, r.points, r.kills, r.recaves
+            FROM resultats r JOIN joueurs j ON j.id = r.joueur_id
+        """).fetchall()
+        gains = c.execute("SELECT jour, gain1, gain2, gain3 FROM soirees").fetchall()
+    gain_par_jour = {g["jour"]: (g["gain1"], g["gain2"], g["gain3"]) for g in gains}
+
+    saisons = sorted({saison_de(r["jour"]) for r in rows}, reverse=True)
+    saison = request.args.get("saison", "")
+    if saison in saisons:
+        rows = [r for r in rows if saison_de(r["jour"]) == saison]
+    else:
+        saison = ""
+
+    # Classement de chaque soirée (aux points effectifs) pour attribuer les gains par rang
+    par_jour = defaultdict(list)
+    for r in rows:
+        par_jour[r["jour"]].append(r)
+    totaux = defaultdict(lambda: {"pts": 0, "nb": 0, "gain": 0})
+    for jour, res in par_jour.items():
+        res.sort(key=lambda r: r["points"] + r["kills"] - r["recaves"], reverse=True)
+        g = gain_par_jour.get(jour, (None, None, None))
+        for i, r in enumerate(res):
+            t = totaux[r["nom"]]
+            t["pts"] += r["points"] + r["kills"] - r["recaves"]
+            t["nb"] += 1
+            if i < 3 and g[i]:
+                t["gain"] += g[i]
+    lignes = [(i + 1, nom, v["pts"], v["nb"], v["gain"])
+              for i, (nom, v) in enumerate(
+                  sorted(totaux.items(), key=lambda kv: (-kv[1]["pts"], -kv[1]["gain"])))]
+    return page("Classement Poker", CLASSEMENT, lignes=lignes, saisons=saisons, saison=saison)
+
+# ---------- Page : les soirées (détail + mini-classements) ----------
+
+SOIREES = """
+<h1>&#x1F4C5; Les soirées</h1>
+<a class="bouton" href="/soiree">&#x2795; Ajouter une soirée</a>
+{% for s in soirees %}
+  <h2>Soirée du {{ s['jour'] }}</h2>
+  {% if s['lieu'] or s['nb_joueurs'] %}
+  <p class="info">&#x1F4CD; {{ s['lieu'] or 'lieu non renseigné' }}
+     &middot; &#x1F465; {{ s['nb_joueurs'] or '?' }} joueurs</p>
+  {% endif %}
+  {% if s['gain1'] or s['gain2'] or s['gain3'] %}
+  <p class="gains">&#x1F4B0; Gains :
+     1<sup>er</sup> {{ s['gain1'] or 0 }} &euro;
+     &middot; 2<sup>e</sup> {{ s['gain2'] or 0 }} &euro;
+     &middot; 3<sup>e</sup> {{ s['gain3'] or 0 }} &euro;</p>
+  {% endif %}
+  {% if s['faits'] %}
+  <p class="faits">&#x2728; {{ s['faits'] }}</p>
+  {% endif %}
+  {% if s['lignes'] %}
+  <table>
+  <tr><th>#</th><th>Joueur</th><th>Points</th><th>Gain</th></tr>
+  {% for i, nom, pts, gain, detail in s['lignes'] %}
+  <tr class="podium"><td>{{ i }}</td><td>{{ nom }}</td><td>{{ pts }}
+      {% if detail %}<span class="kr-det">({{ detail }})</span>{% endif %}</td>
+      <td>{% if gain %}{{ gain }} &euro;{% endif %}</td></tr>
+  {% endfor %}
+  </table>
+  {% else %}
+  <p class="info">Aucun résultat enregistré pour cette soirée.</p>
+  {% endif %}
+  <p class="petit"><a href="/soiree/{{ s['jour'] }}/modifier">&#x270F; Modifier cette soirée</a></p>
+{% else %}
+  <p>Aucune soirée enregistrée pour l'instant.</p>
+{% endfor %}
+"""
+
+@app.route("/soirees")
+def liste_soirees():
+    with closing(db()) as c:
+        fiches = c.execute("SELECT * FROM soirees ORDER BY jour DESC").fetchall()
+        rows = c.execute(f"""
+            SELECT r.jour, j.nom, r.points, r.kills, r.recaves
+            FROM resultats r JOIN joueurs j ON j.id = r.joueur_id
+            ORDER BY {points_effectifs_sql()} DESC, r.jour DESC, r.id
+        """).fetchall()
+    par_jour = defaultdict(list)
+    for r in rows:
+        par_jour[r["jour"]].append(r)
+    soirees = []
+    for f in fiches:
+        g = (f["gain1"], f["gain2"], f["gain3"])
+        lignes = []
+        for i, r in enumerate(par_jour.get(f["jour"], [])):
+            pts = r["points"] + r["kills"] - r["recaves"]
+            gain = g[i] if i < 3 else None
+            detail = detail_kills_recaves(r["points"], r["kills"], r["recaves"])
+            lignes.append((i + 1, r["nom"], pts, gain,
+                           detail if (r["kills"] or r["recaves"]) else ""))
+        soirees.append(dict(f, lignes=lignes))
+    return page("Classement Poker - Soirées", SOIREES, soirees=soirees)
+
+# ---------- Outils de validation ----------
+
+def _entier(form, cle, defaut=None):
+    val = form.get(cle, "").strip()
+    return int(val) if val else defaut
+
+def _est_entier(val):
+    """Chiffres ASCII uniquement (isdigit() seul accepte aussi des caractères comme « ² »)."""
+    return val.isascii() and val.isdigit()
+
+def _erreur_saisie(form):
+    """Vérifie gains et nombre de joueurs. Retourne un message d'erreur ou None."""
+    for cle in ("gain1", "gain2", "gain3"):
+        val = form.get(cle, "").strip()
+        if val and not _est_entier(val):
+            return "Les gains doivent être des montants entiers : saisissez 30 plutôt que 29,99."
+    nb = form.get("nb_joueurs", "").strip()
+    if nb and not _est_entier(nb):
+        return "Le nombre de joueurs doit être un entier positif."
+    return None
+
+def _lire_resultats(form):
+    """Liste de (joueur_id, points, kills, recaves) saisis ; lignes entièrement vides ignorées."""
+    lignes = zip(form.getlist("joueur_id"), form.getlist("points"),
+                 form.getlist("kills"), form.getlist("recaves"))
+    rows = []
+    for j, p, k, r in lignes:
+        j, p, k, r = j.strip(), p.strip(), k.strip(), r.strip()
+        if j or p or k or r:
+            rows.append((j, p, k or "0", r or "0"))
+    return rows
+
+def _erreur_resultats(rows, ids_valides):
+    vus = set()
+    for jid, pts, kills, recaves in rows:
+        if not jid:
+            return "Choisissez un joueur pour chaque ligne de résultat."
+        if not re.fullmatch(r"[0-9]+", jid) or int(jid) not in ids_valides:
+            return "Joueur inconnu."
+        if int(jid) in vus:
+            return "Un joueur ne peut apparaître qu'une seule fois par soirée."
+        vus.add(int(jid))
+        if not re.fullmatch(r"-?[0-9]+", pts):
+            return "Les points de chaque joueur doivent être un nombre entier."
+        for kr in (kills, recaves):
+            if not re.fullmatch(r"[0-9]+", kr):
+                return "Les kills et recaves doivent être des nombres entiers positifs."
+    return None
+
+# ---------- Page : ajouter / modifier une soirée (résultats inclus) ----------
+
+FORM_SOIREE = """
+{% macro ligne(jid, pts, kills, recaves) %}
+<div class="ligne">
+  <select name="joueur_id">
+    <option value="">&mdash; joueur &mdash;</option>
+    {% for j in joueurs %}
+    <option value="{{ j['id'] }}" {% if j['id']|string == jid %}selected{% endif %}>{{ j['nom'] }}</option>
+    {% endfor %}
+  </select>
+  <input type="number" step="1" name="points" value="{{ pts }}" placeholder="Points">
+  <input type="number" step="1" min="0" class="kr" name="kills" value="{{ kills }}" placeholder="K" title="Kills (+1 chacun)">
+  <input type="number" step="1" min="0" class="kr" name="recaves" value="{{ recaves }}" placeholder="R" title="Recaves (&minus;1 chacune)">
+  <button type="button" class="suppr" title="Retirer cette ligne">&#x2715;</button>
+</div>
+{% endmacro %}
+
+<h1>{% if modif %}&#x270F; Soirée du {{ jour }}{% else %}&#x2795; Nouvelle soirée{% endif %}</h1>
+<form method="post" action="{{ action }}">
+  {% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
+
+  {% if not modif %}
+  <label>Date <input type="date" name="jour" value="{{ f.get('jour', '') }}" required></label>
+  {% endif %}
+  <label>Lieu <input name="lieu" value="{{ f.get('lieu', '') }}" placeholder="Chez Marc, club, ..."></label>
+  <label>Nombre de joueurs
+    <input type="number" step="1" min="0" name="nb_joueurs" value="{{ f.get('nb_joueurs', '') }}"
+           placeholder="Laisser vide = nombre de résultats saisis">
+  </label>
+  <label>Gain 1<sup>er</sup> (&euro;) <input type="number" step="1" min="0" name="gain1" value="{{ f.get('gain1', '') }}"></label>
+  <label>Gain 2<sup>e</sup> (&euro;) <input type="number" step="1" min="0" name="gain2" value="{{ f.get('gain2', '') }}"></label>
+  <label>Gain 3<sup>e</sup> (&euro;) <input type="number" step="1" min="0" name="gain3" value="{{ f.get('gain3', '') }}"></label>
+  <label>Faits marquants <textarea name="faits" placeholder="Main du soir, bad beat, ...">{{ f.get('faits', '') }}</textarea></label>
+
+  <fieldset>
+    <legend>&#x1F3C6; Résultats</legend>
+    <p class="info">K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune),
+       comptés en fin de partie.</p>
+    {% if not joueurs %}
+    <p class="info">Aucun joueur pour l'instant : ajoutez-les d'abord via <a href="/joueur">« &#x1F464; Joueurs »</a>.</p>
+    {% endif %}
+    <div id="lignes">
+      {% for jid, pts, kills, recaves in rows %}{{ ligne(jid, pts, kills, recaves) }}{% endfor %}
+    </div>
+    <button type="button" id="ajout-ligne" class="secondaire">&#x2795; Ajouter un joueur</button>
+    <p class="info">Le classement de la soirée est établi d'après points + kills &minus; recaves ;
+       les lignes vides sont ignorées.</p>
+  </fieldset>
+
+  <button type="submit">{% if modif %}Enregistrer{% else %}Créer la soirée{% endif %}</button>
+</form>
+<p class="petit"><a href="/soirees">&#x2190; Retour aux soirées</a></p>
+
+<template id="modele">{{ ligne('', '', '', '') }}</template>
+<script>
+(function () {
+  var conteneur = document.getElementById('lignes');
+  document.getElementById('ajout-ligne').addEventListener('click', function () {
+    conteneur.appendChild(document.getElementById('modele').content.cloneNode(true));
+  });
+  conteneur.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('suppr')) return;
+    var l = e.target.closest('.ligne');
+    if (conteneur.children.length > 1) {
+      l.remove();
+    } else {
+      l.querySelector('select').value = '';
+      l.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    }
+  });
+})();
+</script>
+"""
+
+def _page_soiree(jour=None):
+    """Formulaire commun : création (jour=None) ou modification (jour existant)."""
+    modif = jour is not None
+    with closing(db()) as c:
+        joueurs = c.execute("SELECT id, nom FROM joueurs ORDER BY nom COLLATE NOCASE").fetchall()
+        existante = anciens = None
+        if modif:
+            existante = c.execute("SELECT * FROM soirees WHERE jour=?", (jour,)).fetchone()
+            if existante is None:
+                abort(404, "Soirée inconnue")
+            anciens = c.execute(f"""SELECT joueur_id, points, kills, recaves FROM resultats r
+                                    WHERE jour=? ORDER BY {points_effectifs_sql()} DESC, id""",
+                                (jour,)).fetchall()
+    ids_valides = {j["id"] for j in joueurs}
+    action = f"/soiree/{jour}/modifier" if modif else "/soiree"
+    titre = "Modifier la soirée" if modif else "Nouvelle soirée"
+
+    def rendu(f, rows, erreur=None, code=200):
+        return page(titre, FORM_SOIREE, joueurs=joueurs, f=f, rows=rows or [("", "", "", "")],
+                    erreur=erreur, modif=modif, jour=jour, action=action), code
+
+    if request.method == "POST":
+        f = request.form.to_dict()
+        rows = _lire_resultats(request.form)
+        erreur = None
+        jour_saisi = jour
+        if not modif:
+            try:
+                jour_saisi = date.fromisoformat(f.get("jour", "")).isoformat()
+            except ValueError:
+                erreur = "Date invalide."
+        if not erreur:
+            erreur = _erreur_saisie(request.form) or _erreur_resultats(rows, ids_valides)
+        if not erreur and not modif:
+            with closing(db()) as c:
+                if c.execute("SELECT 1 FROM soirees WHERE jour=?", (jour_saisi,)).fetchone():
+                    erreur = (f"Une soirée existe déjà le {jour_saisi} : "
+                              "ouvrez-la depuis « Soirées » pour la modifier.")
+        if erreur:
+            return rendu(f, rows, erreur, 400)
+
+        with closing(db()) as c, c:   # une seule transaction : tout ou rien
+            c.execute("INSERT OR IGNORE INTO soirees (jour) VALUES (?)", (jour_saisi,))
+            c.execute("""UPDATE soirees SET lieu=?, nb_joueurs=?, gain1=?, gain2=?, gain3=?, faits=?
+                         WHERE jour=?""",
+                      (request.form.get("lieu", "").strip(),
+                       _entier(request.form, "nb_joueurs", len(rows)),
+                       _entier(request.form, "gain1"),
+                       _entier(request.form, "gain2"),
+                       _entier(request.form, "gain3"),
+                       request.form.get("faits", "").strip(),
+                       jour_saisi))
+            c.execute("DELETE FROM resultats WHERE jour=?", (jour_saisi,))
+            c.executemany("INSERT INTO resultats (jour, joueur_id, points, kills, recaves) "
+                          "VALUES (?,?,?,?,?)",
+                          [(jour_saisi, int(j), int(p), int(k), int(r))
+                           for j, p, k, r in rows])
+        return redirect("/soirees")
+
+    if modif:
+        f = {k: ("" if v is None else v) for k, v in dict(existante).items()}
+        if f["nb_joueurs"] == 0:
+            f["nb_joueurs"] = ""
+        rows = [(str(a["joueur_id"]), str(a["points"]), str(a["kills"]), str(a["recaves"]))
+                for a in anciens]
+    else:
+        f = {"jour": date.today().isoformat()}
+        rows = [("", "", "", "")] * 3
+    return rendu(f, rows)
+
+@app.route("/soiree", methods=["GET", "POST"])
+def nouvelle_soiree():
+    return _page_soiree()
+
+@app.route("/soiree/<jour>/modifier", methods=["GET", "POST"])
+def modifier_soiree(jour):
+    return _page_soiree(jour)
+
+@app.route("/resultat")
+def ancien_menu_resultat():
+    # L'ancienne page a été fusionnée dans le formulaire de soirée
+    return redirect("/soirees")
+
+# ---------- Page : joueurs (ajouter / renommer / supprimer) ----------
+
+FORM_JOUEUR = """
+<h1>&#x1F464; Joueurs</h1>
+{% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
+<form method="post" action="/joueur">
+  <label>Nouveau joueur <input name="nom" required placeholder="Prénom ou pseudo"></label>
+  <button type="submit">Ajouter</button>
+</form>
+
+<h2>Joueurs existants ({{ joueurs|length }})</h2>
+<table>
+{% for j in joueurs %}
+<tr>
+  <td>
+    <form class="mini" method="post" action="/joueur/{{ j['id'] }}/renommer">
+      <input name="nom" value="{{ j['nom'] }}" required>
+      <button type="submit">Renommer</button>
+    </form>
+  </td>
+  <td class="act">
+    <form class="mini" method="post" action="/joueur/{{ j['id'] }}/supprimer"
+          onsubmit="return confirm('Supprimer ce joueur ?')">
+      <button type="submit" class="rouge" title="Supprimer ce joueur">&#x1F5D1;</button>
+    </form>
+  </td>
+</tr>
+{% else %}
+<tr><td>Aucun joueur pour l'instant</td></tr>
+{% endfor %}
+</table>
+<p class="info">La suppression est refusée si le joueur a déjà des résultats enregistrés.</p>
+"""
+
+# Messages d'erreur identifiés par un code : l'adresse ne transporte jamais de texte libre
+MESSAGES_JOUEUR = {
+    "vide": "Le nom ne peut pas être vide.",
+    "doublon": "Un joueur porte déjà ce nom.",
+    "utilise": "Suppression impossible : ce joueur a des résultats enregistrés.",
+}
+
+def _nom_deja_pris(c, nom, sauf_id=None):
+    """Doublon sans tenir compte des majuscules (Marc = marc)."""
+    return c.execute("SELECT 1 FROM joueurs WHERE nom = ? COLLATE NOCASE AND id IS NOT ?",
+                     (nom, sauf_id)).fetchone() is not None
+
+@app.route("/joueur", methods=["GET", "POST"])
+def ajouter_joueur():
+    if request.method == "POST":
+        nom = request.form.get("nom", "").strip()
+        if not nom:
+            return redirect("/joueur?erreur=vide")
+        with closing(db()) as c, c:
+            if _nom_deja_pris(c, nom):
+                return redirect("/joueur?erreur=doublon")
+            c.execute("INSERT INTO joueurs (nom) VALUES (?)", (nom,))
+        return redirect("/joueur")
+    with closing(db()) as c:
+        joueurs = c.execute("SELECT id, nom FROM joueurs ORDER BY nom COLLATE NOCASE").fetchall()
+    erreur = MESSAGES_JOUEUR.get(request.args.get("erreur", ""))
+    return page("Joueurs", FORM_JOUEUR, joueurs=joueurs, erreur=erreur)
+
+@app.route("/joueur/<int:jid>/renommer", methods=["POST"])
+def renommer_joueur(jid):
+    nom = request.form.get("nom", "").strip()
+    if not nom:
+        return redirect("/joueur?erreur=vide")
+    with closing(db()) as c, c:
+        if _nom_deja_pris(c, nom, sauf_id=jid):
+            return redirect("/joueur?erreur=doublon")
+        c.execute("UPDATE joueurs SET nom=? WHERE id=?", (nom, jid))
+    return redirect("/joueur")
+
+@app.route("/joueur/<int:jid>/supprimer", methods=["POST"])
+def supprimer_joueur(jid):
+    with closing(db()) as c, c:
+        nb = c.execute("SELECT COUNT(*) FROM resultats WHERE joueur_id=?", (jid,)).fetchone()[0]
+        if nb:
+            return redirect("/joueur?erreur=utilise")
+        c.execute("DELETE FROM joueurs WHERE id=?", (jid,))
+    return redirect("/joueur")
+
+if __name__ == "__main__":
+    # Accessible depuis le réseau local UNIQUEMENT (ne pas ouvrir sur la box)
+    # Port 5055 : le port 5000 est réservé à l'interface DSM sur Synology
+    app.run(host="0.0.0.0", port=5055, debug=False)
