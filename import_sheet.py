@@ -2,10 +2,14 @@
 """Importe l'historique du tableur Google Sheets « Parties » dans la base poker.db.
 
 Les données (onglets Parties, Joueurs, Soirées) ont été exportées dans
-donnees/import.json. Le script est idempotent : les soirées déjà présentes
-(même date) ne sont jamais modifiées, il ne complète que ce qui manque.
+donnees/import.json.
 
-Usage : python import_sheet.py [donnees/import.json] [poker.db]
+Par défaut la base est REMPLACÉE : joueurs, soirées et résultats existants
+sont supprimés avant l'import (la base existante est considérée comme une
+base de test). Avec --conserver, le script se contente de compléter la base
+avec les soirées manquantes, sans rien modifier d'existant.
+
+Usage : python import_sheet.py [donnees/import.json] [poker.db] [--conserver]
 """
 import json
 import sqlite3
@@ -36,7 +40,7 @@ CREATE TABLE IF NOT EXISTS soirees (
 );
 """
 
-def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db"):
+def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserver=False):
     with open(chemin_donnees, encoding="utf-8") as f:
         donnees = json.load(f)
     par_jour = {}
@@ -45,10 +49,17 @@ def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db"):
 
     with closing(sqlite3.connect(chemin_db)) as c, c:
         c.executescript(SCHEMA)
+        if conserver:
+            existants = {row[0] for row in c.execute("SELECT jour FROM soirees")}
+        else:
+            c.execute("DELETE FROM resultats")
+            c.execute("DELETE FROM soirees")
+            c.execute("DELETE FROM joueurs")
+            existants = set()
+
         for j in donnees["joueurs"]:
             c.execute("INSERT OR IGNORE INTO joueurs (nom) VALUES (?)", (j["nom"],))
         ids = {row[0]: row[1] for row in c.execute("SELECT nom, id FROM joueurs")}
-        existants = {row[0] for row in c.execute("SELECT jour FROM soirees")}
 
         nb = 0
         for s in donnees["soirees"]:
@@ -63,7 +74,10 @@ def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db"):
                           "VALUES (?,?,?,?,?)",
                           (s["jour"], ids[r["joueur"]], r["points"], r["kills"], r["recaves"]))
             nb += 1
-    print(f"{nb} soirée(s) importée(s) depuis {chemin_donnees}")
+    mode = "complété" if conserver else "remplacée"
+    print(f"Base {mode} : {nb} soirée(s) importée(s) depuis {chemin_donnees}")
 
 if __name__ == "__main__":
-    importer(*sys.argv[1:3])
+    args = [a for a in sys.argv[1:] if a != "--conserver"]
+    conserver = "--conserver" in sys.argv
+    importer(*args[:2], conserver=conserver)
