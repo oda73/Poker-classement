@@ -301,30 +301,29 @@ def _est_entier(val):
     return val.isascii() and val.isdigit()
 
 def _erreur_saisie(form):
-    """Vérifie gains et nombre de joueurs. Retourne un message d'erreur ou None."""
+    """Vérifie les gains. Retourne un message d'erreur ou None."""
     for cle in ("gain1", "gain2", "gain3"):
         val = form.get(cle, "").strip()
         if val and not _est_entier(val):
             return "Les gains doivent être des montants entiers : saisissez 30 plutôt que 29,99."
-    nb = form.get("nb_joueurs", "").strip()
-    if nb and not _est_entier(nb):
-        return "Le nombre de joueurs doit être un entier positif."
     return None
 
 def _lire_resultats(form):
-    """Liste de (joueur_id, points, kills, recaves) saisis ; lignes entièrement vides ignorées."""
-    lignes = zip(form.getlist("joueur_id"), form.getlist("points"),
+    """Liste de (joueur_id, rang, kills, recaves) saisis ; lignes entièrement vides ignorées."""
+    lignes = zip(form.getlist("joueur_id"), form.getlist("rang"),
                  form.getlist("kills"), form.getlist("recaves"))
     rows = []
-    for j, p, k, r in lignes:
-        j, p, k, r = j.strip(), p.strip(), k.strip(), r.strip()
-        if j or p or k or r:
-            rows.append((j, p, k or "0", r or "0"))
+    for j, rg, k, r in lignes:
+        j, rg, k, r = j.strip(), rg.strip(), k.strip(), r.strip()
+        if j or rg or k or r:
+            rows.append((j, rg, k or "0", r or "0"))
     return rows
 
 def _erreur_resultats(rows, ids_valides):
     vus = set()
-    for jid, pts, kills, recaves in rows:
+    rangs = set()
+    n = len(rows)
+    for jid, rang, kills, recaves in rows:
         if not jid:
             return "Choisissez un joueur pour chaque ligne de résultat."
         if not re.fullmatch(r"[0-9]+", jid) or int(jid) not in ids_valides:
@@ -332,17 +331,25 @@ def _erreur_resultats(rows, ids_valides):
         if int(jid) in vus:
             return "Un joueur ne peut apparaître qu'une seule fois par soirée."
         vus.add(int(jid))
-        if not re.fullmatch(r"-?[0-9]+", pts):
-            return "Les points de chaque joueur doivent être un nombre entier."
+        if not re.fullmatch(r"[0-9]+", rang) or not 1 <= int(rang) <= n:
+            return f"Le rang de chaque joueur doit être un entier entre 1 et {n}."
+        if int(rang) in rangs:
+            return "Deux joueurs ne peuvent pas avoir le même rang."
+        rangs.add(int(rang))
         for kr in (kills, recaves):
             if not re.fullmatch(r"[0-9]+", kr):
                 return "Les kills et recaves doivent être des nombres entiers positifs."
     return None
 
+def _points_du_rang(rang, nb_joueurs):
+    """nb joueurs² − rang×2, bonus podium : 1er +5, 2e +3, 3e +1."""
+    bonus = {1: 5, 2: 3, 3: 1}.get(rang, 0)
+    return nb_joueurs * nb_joueurs - rang * 2 + bonus
+
 # ---------- Page : ajouter / modifier une soirée (résultats inclus) ----------
 
 FORM_SOIREE = """
-{% macro ligne(jid, pts, kills, recaves) %}
+{% macro ligne(jid, rang, kills, recaves) %}
 <div class="ligne">
   <select name="joueur_id">
     <option value="">&mdash; joueur &mdash;</option>
@@ -350,7 +357,7 @@ FORM_SOIREE = """
     <option value="{{ j['id'] }}" {% if j['id']|string == jid %}selected{% endif %}>{{ j['nom'] }}</option>
     {% endfor %}
   </select>
-  <input type="number" step="1" name="points" value="{{ pts }}" placeholder="Points">
+  <input type="number" step="1" min="1" name="rang" value="{{ rang }}" placeholder="Rang" title="Rang final du joueur (1 = vainqueur)">
   <input type="number" step="1" min="0" class="kr" name="kills" value="{{ kills }}" placeholder="K" title="Kills (+1 chacun)">
   <input type="number" step="1" min="0" class="kr" name="recaves" value="{{ recaves }}" placeholder="R" title="Recaves (&minus;1 chacune)">
   <button type="button" class="suppr" title="Retirer cette ligne">&#x2715;</button>
@@ -365,10 +372,6 @@ FORM_SOIREE = """
   <label>Date <input type="date" name="jour" value="{{ f.get('jour', '') }}" required></label>
   {% endif %}
   <label>Lieu <input name="lieu" value="{{ f.get('lieu', '') }}" placeholder="Chez Marc, club, ..."></label>
-  <label>Nombre de joueurs
-    <input type="number" step="1" min="0" name="nb_joueurs" value="{{ f.get('nb_joueurs', '') }}"
-           placeholder="Laisser vide = nombre de résultats saisis">
-  </label>
   <label>Gain 1<sup>er</sup> (&euro;) <input type="number" step="1" min="0" name="gain1" value="{{ f.get('gain1', '') }}"></label>
   <label>Gain 2<sup>e</sup> (&euro;) <input type="number" step="1" min="0" name="gain2" value="{{ f.get('gain2', '') }}"></label>
   <label>Gain 3<sup>e</sup> (&euro;) <input type="number" step="1" min="0" name="gain3" value="{{ f.get('gain3', '') }}"></label>
@@ -376,24 +379,26 @@ FORM_SOIREE = """
 
   <fieldset>
     <legend>&#x1F3C6; Résultats</legend>
-    <p class="info">K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune),
-       comptés en fin de partie.</p>
+    <p class="info">Saisissez le rang final de chaque joueur (1 = vainqueur).
+       Points = nb de joueurs&sup2; &minus; rang&times;2, bonus : 1<sup>er</sup> +5,
+       2<sup>e</sup> +3, 3<sup>e</sup> +1.
+       K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune).</p>
     {% if not joueurs %}
     <p class="info">Aucun joueur pour l'instant : ajoutez-les d'abord via <a href="/joueur">« &#x1F464; Joueurs »</a>.</p>
     {% endif %}
     <div class="entetes">
       <span class="h-j">Joueur</span>
-      <span class="h-p">Points</span>
+      <span class="h-p">Rang</span>
       <span class="h-kr" title="Kills (+1 chacun)">K</span>
       <span class="h-kr" title="Recaves (&minus;1 chacune)">R</span>
       <span class="h-x"></span>
     </div>
     <div id="lignes">
-      {% for jid, pts, kills, recaves in rows %}{{ ligne(jid, pts, kills, recaves) }}{% endfor %}
+      {% for jid, rang, kills, recaves in rows %}{{ ligne(jid, rang, kills, recaves) }}{% endfor %}
     </div>
     <button type="button" id="ajout-ligne" class="secondaire">&#x2795; Ajouter un joueur</button>
-    <p class="info">Le classement de la soirée est établi d'après points + kills &minus; recaves ;
-       les lignes vides sont ignorées.</p>
+    <p class="info">Le nombre de joueurs est déduit des lignes saisies ; le classement de la soirée
+       est établi d'après points + kills &minus; recaves ; les lignes vides sont ignorées.</p>
   </fieldset>
 
   <button type="submit">{% if modif %}Enregistrer{% else %}Créer la soirée{% endif %}</button>
@@ -467,7 +472,7 @@ def _page_soiree(jour=None):
             c.execute("""UPDATE soirees SET lieu=?, nb_joueurs=?, gain1=?, gain2=?, gain3=?, faits=?
                          WHERE jour=?""",
                       (request.form.get("lieu", "").strip(),
-                       _entier(request.form, "nb_joueurs", len(rows)),
+                       len(rows),
                        _entier(request.form, "gain1"),
                        _entier(request.form, "gain2"),
                        _entier(request.form, "gain3"),
@@ -476,16 +481,18 @@ def _page_soiree(jour=None):
             c.execute("DELETE FROM resultats WHERE jour=?", (jour_saisi,))
             c.executemany("INSERT INTO resultats (jour, joueur_id, points, kills, recaves) "
                           "VALUES (?,?,?,?,?)",
-                          [(jour_saisi, int(j), int(p), int(k), int(r))
-                           for j, p, k, r in rows])
+                          [(jour_saisi, int(j), _points_du_rang(int(rg), len(rows)),
+                            int(k), int(r))
+                           for j, rg, k, r in rows])
         return redirect("/soirees")
 
     if modif:
         f = {k: ("" if v is None else v) for k, v in dict(existante).items()}
         if f["nb_joueurs"] == 0:
             f["nb_joueurs"] = ""
-        rows = [(str(a["joueur_id"]), str(a["points"]), str(a["kills"]), str(a["recaves"]))
-                for a in anciens]
+        # anciens est trié par points effectifs décroissants : le rang est la position
+        rows = [(str(a["joueur_id"]), str(i + 1), str(a["kills"]), str(a["recaves"]))
+                for i, a in enumerate(anciens)]
     else:
         f = {"jour": date.today().isoformat()}
         rows = [("", "", "", "")] * 3
