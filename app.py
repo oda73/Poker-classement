@@ -166,14 +166,20 @@ CLASSEMENT = """
   </label>
 </form>
 <table>
-<tr><th>#</th><th>Joueur</th><th>Points</th><th>Soirées</th><th>Gain total</th></tr>
-{% for i, nom, pts, nb, gain in lignes %}
-<tr class="podium"><td>{{ i }}</td><td>{{ nom }}</td><td>{{ pts }}</td><td>{{ nb }}</td><td>{{ gain }} &euro;</td></tr>
+<tr><th>#</th><th>Joueur</th><th>Points</th><th>Kills</th><th>Recaves</th><th>Victoires</th><th>Soirées</th><th>Gains</th></tr>
+{% for i, nom, pts, kills, recaves, wins, nb, gain in lignes %}
+<tr class="podium">
+    <td>{{ i }}</td><td>{{ nom }}</td><td>{{ pts }}</td>
+    <td {% if not kills %}class="zero"{% endif %}>{{ kills }}</td>
+    <td {% if not recaves %}class="zero"{% endif %}>{{ recaves }}</td>
+    <td {% if not wins %}class="zero"{% endif %}>{{ wins }}</td>
+    <td>{{ nb }}</td><td>{{ gain }} &euro;</td></tr>
 {% else %}
-<tr><td colspan="5">Aucun résultat pour l'instant</td></tr>
+<tr><td colspan="8">Aucun résultat pour l'instant</td></tr>
 {% endfor %}
 </table>
-<p class="info">Points = somme des points de chaque soirée + 1 par kill − 1 par recave.</p>
+<p class="info">Points = somme des points de chaque soirée + 1 par kill − 1 par recave.
+   Victoires = soirées terminées à la 1<sup>re</sup> place.</p>
 """
 
 def saison_de(jour):
@@ -201,17 +207,22 @@ def classement():
     par_jour = defaultdict(list)
     for r in rows:
         par_jour[r["jour"]].append(r)
-    totaux = defaultdict(lambda: {"pts": 0, "nb": 0, "gain": 0})
+    totaux = defaultdict(lambda: {"pts": 0, "kills": 0, "recaves": 0,
+                                  "wins": 0, "nb": 0, "gain": 0})
     for jour, res in par_jour.items():
         res.sort(key=lambda r: r["points"] + r["kills"] - r["recaves"], reverse=True)
         g = gain_par_jour.get(jour, (None, None, None))
         for i, r in enumerate(res):
             t = totaux[r["nom"]]
             t["pts"] += r["points"] + r["kills"] - r["recaves"]
+            t["kills"] += r["kills"]
+            t["recaves"] += r["recaves"]
             t["nb"] += 1
+            if i == 0:
+                t["wins"] += 1
             if i < 3 and g[i]:
                 t["gain"] += g[i]
-    lignes = [(i + 1, nom, v["pts"], v["nb"], v["gain"])
+    lignes = [(i + 1, nom, v["pts"], v["kills"], v["recaves"], v["wins"], v["nb"], v["gain"])
               for i, (nom, v) in enumerate(
                   sorted(totaux.items(), key=lambda kv: (-kv[1]["pts"], -kv[1]["gain"])))]
     return page("Classement Poker", CLASSEMENT, lignes=lignes, saisons=saisons, saison=saison)
