@@ -123,7 +123,7 @@ HEAD = """
  .mini button{width:auto;margin:0;flex:none}
  button.rouge{background:#c0392b}
  td.act{width:1%;white-space:nowrap}
- .kr-det{color:#888;font-size:.85em;white-space:nowrap}
+ td.zero{color:#999}
  :root{color-scheme:light dark}
  @media (prefers-color-scheme: dark){
   body{background:#121212;color:#e8e8e8}
@@ -141,7 +141,7 @@ HEAD = """
   .erreur{background:#3a1f1c;color:#ff8a80}
   .nav a,.petit a,.info a{color:#6ea8ff}
   a.bouton{color:#fff}
-  .kr-det{color:#999}
+  td.zero{color:#666}
  }
 </style>
 {{ nav|safe }}
@@ -238,10 +238,12 @@ SOIREES = """
   {% endif %}
   {% if s['lignes'] %}
   <table>
-  <tr><th>#</th><th>Joueur</th><th>Points</th><th>Gain</th></tr>
-  {% for i, nom, pts, gain, detail in s['lignes'] %}
-  <tr class="podium"><td>{{ i }}</td><td>{{ nom }}</td><td>{{ pts }}
-      {% if detail %}<span class="kr-det">({{ detail }})</span>{% endif %}</td>
+  <tr><th>#</th><th>Joueur</th><th>Points</th><th>Kills</th><th>Recaves</th><th>Gain</th></tr>
+  {% for i, nom, pts, kills, recaves, gain in s['lignes'] %}
+  <tr class="podium">
+      <td>{{ i }}</td><td>{{ nom }}</td><td>{{ pts }}</td>
+      <td {% if not kills %}class="zero"{% endif %}>{{ kills }}</td>
+      <td {% if not recaves %}class="zero"{% endif %}>{{ recaves }}</td>
       <td>{% if gain %}{{ gain }} &euro;{% endif %}</td></tr>
   {% endfor %}
   </table>
@@ -273,9 +275,7 @@ def liste_soirees():
         for i, r in enumerate(par_jour.get(f["jour"], [])):
             pts = r["points"] + r["kills"] - r["recaves"]
             gain = g[i] if i < 3 else None
-            detail = detail_kills_recaves(r["points"], r["kills"], r["recaves"])
-            lignes.append((i + 1, r["nom"], pts, gain,
-                           detail if (r["kills"] or r["recaves"]) else ""))
+            lignes.append((i + 1, r["nom"], pts, r["kills"], r["recaves"], gain))
         soirees.append(dict(f, lignes=lignes))
     return page("Classement Poker - Soirées", SOIREES, soirees=soirees)
 
