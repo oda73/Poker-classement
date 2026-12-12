@@ -371,7 +371,14 @@ FORM_SOIREE = """
   {% if not modif %}
   <label>Date <input type="date" name="jour" value="{{ f.get('jour', '') }}" required></label>
   {% endif %}
-  <label>Lieu <input name="lieu" value="{{ f.get('lieu', '') }}" placeholder="Chez Marc, club, ..."></label>
+  <label>Lieu
+    <select name="lieu">
+      <option value="">&mdash; lieu &mdash;</option>
+      {% for l in lieux %}
+      <option value="{{ l }}" {% if f.get('lieu', '') == l %}selected{% endif %}>{{ l }}</option>
+      {% endfor %}
+    </select>
+  </label>
   <label>Gain 1<sup>er</sup> (&euro;) <input type="number" step="1" min="0" name="gain1" value="{{ f.get('gain1', '') }}"></label>
   <label>Gain 2<sup>e</sup> (&euro;) <input type="number" step="1" min="0" name="gain2" value="{{ f.get('gain2', '') }}"></label>
   <label>Gain 3<sup>e</sup> (&euro;) <input type="number" step="1" min="0" name="gain3" value="{{ f.get('gain3', '') }}"></label>
@@ -443,8 +450,13 @@ def _page_soiree(jour=None):
     action = f"/soiree/{jour}/modifier" if modif else "/soiree"
     titre = "Modifier la soirée" if modif else "Nouvelle soirée"
 
+    lieux = [f"Chez {j['nom']}" for j in joueurs]
+    if modif and existante["lieu"] and existante["lieu"] not in lieux:
+        lieux.insert(0, existante["lieu"])  # ancien lieu saisi librement, à conserver
+
     def rendu(f, rows, erreur=None, code=200):
-        return page(titre, FORM_SOIREE, joueurs=joueurs, f=f, rows=rows or [("", "", "", "")],
+        return page(titre, FORM_SOIREE, joueurs=joueurs, lieux=lieux,
+                    f=f, rows=rows or [("", "", "", "")],
                     erreur=erreur, modif=modif, jour=jour, action=action), code
 
     if request.method == "POST":
