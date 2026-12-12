@@ -292,21 +292,15 @@ def liste_soirees():
 
 # ---------- Outils de validation ----------
 
-def _entier(form, cle, defaut=None):
-    val = form.get(cle, "").strip()
-    return int(val) if val else defaut
-
-def _est_entier(val):
-    """Chiffres ASCII uniquement (isdigit() seul accepte aussi des caractères comme « ² »)."""
-    return val.isascii() and val.isdigit()
-
-def _erreur_saisie(form):
-    """Vérifie les gains. Retourne un message d'erreur ou None."""
-    for cle in ("gain1", "gain2", "gain3"):
-        val = form.get(cle, "").strip()
-        if val and not _est_entier(val):
-            return "Les gains doivent être des montants entiers : saisissez 30 plutôt que 29,99."
-    return None
+def _gains_automatiques(rows):
+    """Total = nb joueurs×5 + recaves×5 ; 3e = 5, 2e = 10, 1er = le reste."""
+    n = len(rows)
+    recaves = sum(int(r) for _, _, _, r in rows)
+    total = n * 5 + recaves * 5
+    gain3 = 5 if n >= 3 else 0
+    gain2 = 10 if n >= 2 else 0
+    gain1 = total - gain2 - gain3
+    return gain1, gain2, gain3
 
 def _lire_resultats(form):
     """Liste de (joueur_id, rang, kills, recaves) saisis ; lignes entièrement vides ignorées."""
@@ -379,17 +373,17 @@ FORM_SOIREE = """
       {% endfor %}
     </select>
   </label>
-  <label>Gain 1<sup>er</sup> (&euro;) <input type="number" step="1" min="0" name="gain1" value="{{ f.get('gain1', '') }}"></label>
-  <label>Gain 2<sup>e</sup> (&euro;) <input type="number" step="1" min="0" name="gain2" value="{{ f.get('gain2', '') }}"></label>
-  <label>Gain 3<sup>e</sup> (&euro;) <input type="number" step="1" min="0" name="gain3" value="{{ f.get('gain3', '') }}"></label>
   <label>Faits marquants <textarea name="faits" placeholder="Main du soir, bad beat, ...">{{ f.get('faits', '') }}</textarea></label>
+  <p class="gains" id="apercu-gains" hidden></p>
 
   <fieldset>
     <legend>&#x1F3C6; Résultats</legend>
     <p class="info">Saisissez le rang final de chaque joueur (1 = vainqueur).
        Points = (nb de joueurs &minus; rang) &times; 2, bonus : 1<sup>er</sup> +5,
        2<sup>e</sup> +3, 3<sup>e</sup> +1.
-       K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune).</p>
+       K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune).
+       Gains : 5 &euro; par joueur et par recave, 3<sup>e</sup> = 5 &euro;,
+       2<sup>e</sup> = 10 &euro;, 1<sup>er</sup> prend le reste.</p>
     {% if not joueurs %}
     <p class="info">Aucun joueur pour l'instant : ajoutez-les d'abord via <a href="/joueur">« &#x1F464; Joueurs »</a>.</p>
     {% endif %}
@@ -418,6 +412,7 @@ FORM_SOIREE = """
   var conteneur = document.getElementById('lignes');
   document.getElementById('ajout-ligne').addEventListener('click', function () {
     conteneur.appendChild(document.getElementById('modele').content.cloneNode(true));
+    majGains();
   });
   conteneur.addEventListener('click', function (e) {
     if (!e.target.classList.contains('suppr')) return;
@@ -428,7 +423,29 @@ FORM_SOIREE = """
       l.querySelector('select').value = '';
       l.querySelectorAll('input').forEach(function (i) { i.value = ''; });
     }
+    majGains();
   });
+  conteneur.addEventListener('input', majGains);
+  conteneur.addEventListener('change', majGains);
+
+  function majGains() {
+    var joueurs = Array.prototype.filter.call(conteneur.querySelectorAll('.ligne'),
+                    function (l) { return l.querySelector('select').value; });
+    var n = joueurs.length;
+    var rec = joueurs.reduce(function (s, l) {
+      return s + (parseInt(l.querySelector('input[name="recaves"]').value, 10) || 0);
+    }, 0);
+    var box = document.getElementById('apercu-gains');
+    if (!n) { box.hidden = true; return; }
+    var total = n * 5 + rec * 5;
+    var g3 = n >= 3 ? 5 : 0, g2 = n >= 2 ? 10 : 0, g1 = total - g2 - g3;
+    box.innerHTML = '&#x1F4B0; Gains (total ' + total + ' &euro;) : '
+      + '1<sup>er</sup> ' + g1 + ' &euro;'
+      + (n >= 2 ? ' &middot; 2<sup>e</sup> ' + g2 + ' &euro;' : '')
+      + (n >= 3 ? ' &middot; 3<sup>e</sup> ' + g3 + ' &euro;' : '');
+    box.hidden = false;
+  }
+  majGains();
 })();
 </script>
 """
@@ -470,7 +487,7 @@ def _page_soiree(jour=None):
             except ValueError:
                 erreur = "Date invalide."
         if not erreur:
-            erreur = _erreur_saisie(request.form) or _erreur_resultats(rows, ids_valides)
+            erreur = _erreur_resultats(rows, ids_valides)
         if not erreur and not modif:
             with closing(db()) as c:
                 if c.execute("SELECT 1 FROM soirees WHERE jour=?", (jour_saisi,)).fetchone():
@@ -485,9 +502,7 @@ def _page_soiree(jour=None):
                          WHERE jour=?""",
                       (request.form.get("lieu", "").strip(),
                        len(rows),
-                       _entier(request.form, "gain1"),
-                       _entier(request.form, "gain2"),
-                       _entier(request.form, "gain3"),
+                       *_gains_automatiques(rows),
                        request.form.get("faits", "").strip(),
                        jour_saisi))
             c.execute("DELETE FROM resultats WHERE jour=?", (jour_saisi,))
