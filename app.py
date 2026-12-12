@@ -107,8 +107,13 @@ HEAD = """
  .ligne{display:flex;gap:6px;align-items:center}
  .ligne select{flex:2}
  .ligne input{flex:1}
- .ligne input.kr{flex:none;width:58px}
+ .ligne input.kr{flex:none;width:58px;text-align:center}
  .ligne .suppr{width:44px;flex:none;background:#c0392b}
+ .entetes{display:flex;gap:6px;align-items:center;font-weight:bold;font-size:.9em;margin:2px 0 4px}
+ .entetes .h-j{flex:2}
+ .entetes .h-p{flex:1}
+ .entetes .h-kr{flex:none;width:58px;text-align:center}
+ .entetes .h-x{flex:none;width:44px}
  button.secondaire{background:#6c757d}
  fieldset{border:1px solid #ccc;border-radius:8px;margin:12px 0;padding:8px 10px}
  legend{font-weight:bold;padding:0 6px}
@@ -132,6 +137,7 @@ HEAD = """
   .gains{background:#3a3220}
   .faits{background:#1f2a3a}
   fieldset{border-color:#444}
+  .entetes{color:#999}
   .erreur{background:#3a1f1c;color:#ff8a80}
   .nav a,.petit a,.info a{color:#6ea8ff}
   a.bouton{color:#fff}
@@ -364,6 +370,13 @@ FORM_SOIREE = """
     {% if not joueurs %}
     <p class="info">Aucun joueur pour l'instant : ajoutez-les d'abord via <a href="/joueur">« &#x1F464; Joueurs »</a>.</p>
     {% endif %}
+    <div class="entetes">
+      <span class="h-j">Joueur</span>
+      <span class="h-p">Points</span>
+      <span class="h-kr" title="Kills (+1 chacun)">K</span>
+      <span class="h-kr" title="Recaves (&minus;1 chacune)">R</span>
+      <span class="h-x"></span>
+    </div>
     <div id="lignes">
       {% for jid, pts, kills, recaves in rows %}{{ ligne(jid, pts, kills, recaves) }}{% endfor %}
     </div>
