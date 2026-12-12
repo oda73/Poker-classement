@@ -342,9 +342,9 @@ def _erreur_resultats(rows, ids_valides):
     return None
 
 def _points_du_rang(rang, nb_joueurs):
-    """nb joueurs² − rang×2, bonus podium : 1er +5, 2e +3, 3e +1."""
+    """(nb joueurs − rang)×2, bonus podium : 1er +5, 2e +3, 3e +1."""
     bonus = {1: 5, 2: 3, 3: 1}.get(rang, 0)
-    return nb_joueurs * nb_joueurs - rang * 2 + bonus
+    return (nb_joueurs - rang) * 2 + bonus
 
 # ---------- Page : ajouter / modifier une soirée (résultats inclus) ----------
 
@@ -380,7 +380,7 @@ FORM_SOIREE = """
   <fieldset>
     <legend>&#x1F3C6; Résultats</legend>
     <p class="info">Saisissez le rang final de chaque joueur (1 = vainqueur).
-       Points = nb de joueurs&sup2; &minus; rang&times;2, bonus : 1<sup>er</sup> +5,
+       Points = (nb de joueurs &minus; rang) &times; 2, bonus : 1<sup>er</sup> +5,
        2<sup>e</sup> +3, 3<sup>e</sup> +1.
        K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune).</p>
     {% if not joueurs %}
