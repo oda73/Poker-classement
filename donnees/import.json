@@ -1,0 +1,1654 @@
+{
+ "source": "Google Sheets « Parties » 1a5g0EqgYNmJoEOlYidiN81-Kx251zkyneOvSQfKcAqw (onglets Parties, Joueurs, Soirées)",
+ "joueurs": [
+  {
+   "id": "ed1133e0",
+   "nom": "Dago"
+  },
+  {
+   "id": "ed1133e1",
+   "nom": "Miguel"
+  },
+  {
+   "id": "ed1133e2",
+   "nom": "Mouloud"
+  },
+  {
+   "id": "ed1133e3",
+   "nom": "Jo"
+  },
+  {
+   "id": "ed1133e4",
+   "nom": "Eric"
+  },
+  {
+   "id": "ed1133e5",
+   "nom": "Gillou"
+  },
+  {
+   "id": "ed1133e6",
+   "nom": "Nico"
+  },
+  {
+   "id": "ed1133e7",
+   "nom": "Sylvain"
+  },
+  {
+   "id": "ed1133e8",
+   "nom": "Daniel"
+  },
+  {
+   "id": "6ab9f52d",
+   "nom": "Seb"
+  },
+  {
+   "id": "4458014b",
+   "nom": "Aldo"
+  },
+  {
+   "id": "65fdb5e2",
+   "nom": "Benoist"
+  }
+ ],
+ "soirees": [
+  {
+   "jour": "2023-11-03",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2023-09-29",
+   "nb_joueurs": 4,
+   "gain1": 15,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2023-11-24",
+   "nb_joueurs": 5,
+   "gain1": 20,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2024-01-05",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2024-02-07",
+   "nb_joueurs": 5,
+   "gain1": 20,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2024-03-29",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2024-06-14",
+   "nb_joueurs": 5,
+   "gain1": 20,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2024-09-20",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2024-10-04",
+   "nb_joueurs": 4,
+   "gain1": 15,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2024-11-08",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2024-12-06",
+   "nb_joueurs": 4,
+   "gain1": 15,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2025-01-17",
+   "nb_joueurs": 5,
+   "gain1": 20,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2025-02-21",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2025-03-21",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2025-04-25",
+   "nb_joueurs": 4,
+   "gain1": 15,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2025-06-20",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2025-09-19",
+   "nb_joueurs": 5,
+   "gain1": 20,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2025-10-10",
+   "nb_joueurs": 5,
+   "gain1": 20,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2025-11-21",
+   "nb_joueurs": 5,
+   "gain1": 20,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2026-01-23",
+   "nb_joueurs": 5,
+   "gain1": 20,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2026-02-27",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2026-03-27",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2026-04-17",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2026-05-29",
+   "nb_joueurs": 6,
+   "gain1": 25,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2026-06-19",
+   "nb_joueurs": 7,
+   "gain1": 30,
+   "gain2": 5,
+   "gain3": 0,
+   "lieu": "",
+   "faits": ""
+  },
+  {
+   "jour": "2026-09-18",
+   "nb_joueurs": 9,
+   "gain1": 55,
+   "gain2": 10,
+   "gain3": 5,
+   "lieu": "Chez Gillou",
+   "faits": "Full 2 par les 10 aldo sort gillou / aldo fait 5 kills avant la pause (90 mn) / Aldo 8 kills sur une soirée"
+  },
+  {
+   "jour": "2026-10-16",
+   "nb_joueurs": 9,
+   "gain1": 50,
+   "gain2": 10,
+   "gain3": 5,
+   "lieu": "Chez Dago",
+   "faits": "\"Ben full 4/valet kill Miguel .\nmouloud jette une paire de 6 qui aurait pu faire carre.\nNico kill Gilou : au flop Gillou à brelan 10, Nico paire de 8, a la turn  Gillou Full au 10/8, Nico Full au 8/10, a la River Nico Carré de 8......\""
+  },
+  {
+   "jour": "2026-11-20",
+   "nb_joueurs": 7,
+   "gain1": 30,
+   "gain2": 10,
+   "gain3": 5,
+   "lieu": "Chez Miguel",
+   "faits": ""
+  },
+  {
+   "jour": "2026-12-11",
+   "nb_joueurs": 7,
+   "gain1": 45,
+   "gain2": 10,
+   "gain3": 5,
+   "lieu": "Chez Aldo",
+   "faits": ""
+  }
+ ],
+ "resultats": [
+  {
+   "jour": "2023-11-03",
+   "joueur": "Dago",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-11-03",
+   "joueur": "Miguel",
+   "rang": 3,
+   "points": 6,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2023-11-03",
+   "joueur": "Mouloud",
+   "rang": 4,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-11-03",
+   "joueur": "Jo",
+   "rang": 1,
+   "points": 10,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-11-03",
+   "joueur": "Eric",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-11-03",
+   "joueur": "Gillou",
+   "rang": 2,
+   "points": 8,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-09-29",
+   "joueur": "Dago",
+   "rang": 3,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-09-29",
+   "joueur": "Gillou",
+   "rang": 1,
+   "points": 6,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-09-29",
+   "joueur": "Jo",
+   "rang": 4,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-09-29",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-11-24",
+   "joueur": "Miguel",
+   "rang": 3,
+   "points": 4,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-11-24",
+   "joueur": "Dago",
+   "rang": 1,
+   "points": 8,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-11-24",
+   "joueur": "Gillou",
+   "rang": 5,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-11-24",
+   "joueur": "Jo",
+   "rang": 4,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2023-11-24",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 6,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-01-05",
+   "joueur": "Dago",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-01-05",
+   "joueur": "Miguel",
+   "rang": 3,
+   "points": 6,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-01-05",
+   "joueur": "Mouloud",
+   "rang": 1,
+   "points": 10,
+   "kills": 4,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-01-05",
+   "joueur": "Jo",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-01-05",
+   "joueur": "Eric",
+   "rang": 4,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-01-05",
+   "joueur": "Gillou",
+   "rang": 2,
+   "points": 8,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-02-07",
+   "joueur": "Dago",
+   "rang": 1,
+   "points": 8,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-02-07",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 6,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-02-07",
+   "joueur": "Eric",
+   "rang": 3,
+   "points": 4,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-02-07",
+   "joueur": "Gillou",
+   "rang": 4,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-02-07",
+   "joueur": "Jo",
+   "rang": 5,
+   "points": 0,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-03-29",
+   "joueur": "Dago",
+   "rang": 1,
+   "points": 10,
+   "kills": 2,
+   "recaves": 1
+  },
+  {
+   "jour": "2024-03-29",
+   "joueur": "Miguel",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-03-29",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 8,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-03-29",
+   "joueur": "Jo",
+   "rang": 4,
+   "points": 4,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-03-29",
+   "joueur": "Eric",
+   "rang": 3,
+   "points": 6,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-03-29",
+   "joueur": "Gillou",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-06-14",
+   "joueur": "Dago",
+   "rang": 2,
+   "points": 6,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-06-14",
+   "joueur": "Miguel",
+   "rang": 1,
+   "points": 8,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-06-14",
+   "joueur": "Mouloud",
+   "rang": 3,
+   "points": 4,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-06-14",
+   "joueur": "Eric",
+   "rang": 4,
+   "points": 2,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2024-06-14",
+   "joueur": "Gillou",
+   "rang": 5,
+   "points": 0,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2024-09-20",
+   "joueur": "Dago",
+   "rang": 2,
+   "points": 8,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-09-20",
+   "joueur": "Miguel",
+   "rang": 1,
+   "points": 10,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-09-20",
+   "joueur": "Mouloud",
+   "rang": 4,
+   "points": 4,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-09-20",
+   "joueur": "Jo",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-09-20",
+   "joueur": "Eric",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-09-20",
+   "joueur": "Gillou",
+   "rang": 3,
+   "points": 6,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-10-04",
+   "joueur": "Dago",
+   "rang": 3,
+   "points": 2,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2024-10-04",
+   "joueur": "Miguel",
+   "rang": 2,
+   "points": 4,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-10-04",
+   "joueur": "Mouloud",
+   "rang": 4,
+   "points": 0,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2024-10-04",
+   "joueur": "Gillou",
+   "rang": 1,
+   "points": 6,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-11-08",
+   "joueur": "Dago",
+   "rang": 3,
+   "points": 6,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-11-08",
+   "joueur": "Miguel",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-11-08",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 8,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-11-08",
+   "joueur": "Jo",
+   "rang": 1,
+   "points": 10,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-11-08",
+   "joueur": "Eric",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-11-08",
+   "joueur": "Gillou",
+   "rang": 4,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-12-06",
+   "joueur": "Dago",
+   "rang": 4,
+   "points": 0,
+   "kills": 0,
+   "recaves": 2
+  },
+  {
+   "jour": "2024-12-06",
+   "joueur": "Miguel",
+   "rang": 1,
+   "points": 6,
+   "kills": 4,
+   "recaves": 0
+  },
+  {
+   "jour": "2024-12-06",
+   "joueur": "Mouloud",
+   "rang": 3,
+   "points": 2,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2024-12-06",
+   "joueur": "Gillou",
+   "rang": 2,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-01-17",
+   "joueur": "Dago",
+   "rang": 4,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-01-17",
+   "joueur": "Miguel",
+   "rang": 3,
+   "points": 4,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-01-17",
+   "joueur": "Mouloud",
+   "rang": 5,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-01-17",
+   "joueur": "Eric",
+   "rang": 2,
+   "points": 6,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-01-17",
+   "joueur": "Gillou",
+   "rang": 1,
+   "points": 8,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-02-21",
+   "joueur": "Dago",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-02-21",
+   "joueur": "Miguel",
+   "rang": 1,
+   "points": 10,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-02-21",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 8,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-02-21",
+   "joueur": "Jo",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-02-21",
+   "joueur": "Eric",
+   "rang": 3,
+   "points": 6,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-02-21",
+   "joueur": "Gillou",
+   "rang": 4,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-03-21",
+   "joueur": "Dago",
+   "rang": 3,
+   "points": 6,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-03-21",
+   "joueur": "Miguel",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-03-21",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 8,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-03-21",
+   "joueur": "Jo",
+   "rang": 1,
+   "points": 10,
+   "kills": 5,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-03-21",
+   "joueur": "Eric",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2025-03-21",
+   "joueur": "Gillou",
+   "rang": 4,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-04-25",
+   "joueur": "Dago",
+   "rang": 4,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-04-25",
+   "joueur": "Mouloud",
+   "rang": 3,
+   "points": 2,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-04-25",
+   "joueur": "Jo",
+   "rang": 2,
+   "points": 4,
+   "kills": 1,
+   "recaves": 1
+  },
+  {
+   "jour": "2025-04-25",
+   "joueur": "Gillou",
+   "rang": 1,
+   "points": 6,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-06-20",
+   "joueur": "Dago",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-06-20",
+   "joueur": "Miguel",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-06-20",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 8,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-06-20",
+   "joueur": "Eric",
+   "rang": 4,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-06-20",
+   "joueur": "Gillou",
+   "rang": 3,
+   "points": 6,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-06-20",
+   "joueur": "Jo",
+   "rang": 1,
+   "points": 10,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-09-19",
+   "joueur": "Dago",
+   "rang": 5,
+   "points": 0,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-09-19",
+   "joueur": "Mouloud",
+   "rang": 4,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-09-19",
+   "joueur": "Jo",
+   "rang": 2,
+   "points": 9,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2025-09-19",
+   "joueur": "Eric",
+   "rang": 1,
+   "points": 13,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-09-19",
+   "joueur": "Gillou",
+   "rang": 3,
+   "points": 5,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-10-10",
+   "joueur": "Dago",
+   "rang": 3,
+   "points": 5,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-10-10",
+   "joueur": "Miguel",
+   "rang": 5,
+   "points": 0,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2025-10-10",
+   "joueur": "Mouloud",
+   "rang": 1,
+   "points": 13,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-10-10",
+   "joueur": "Eric",
+   "rang": 4,
+   "points": 2,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-10-10",
+   "joueur": "Gillou",
+   "rang": 2,
+   "points": 9,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-11-21",
+   "joueur": "Dago",
+   "rang": 5,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-11-21",
+   "joueur": "Miguel",
+   "rang": 4,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-11-21",
+   "joueur": "Mouloud",
+   "rang": 1,
+   "points": 13,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-11-21",
+   "joueur": "Gillou",
+   "rang": 2,
+   "points": 9,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2025-11-21",
+   "joueur": "Nico",
+   "rang": 3,
+   "points": 5,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-01-23",
+   "joueur": "Dago",
+   "rang": 1,
+   "points": 13,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-01-23",
+   "joueur": "Miguel",
+   "rang": 3,
+   "points": 5,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-01-23",
+   "joueur": "Mouloud",
+   "rang": 4,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-01-23",
+   "joueur": "Eric",
+   "rang": 5,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-01-23",
+   "joueur": "Gillou",
+   "rang": 2,
+   "points": 9,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-02-27",
+   "joueur": "Dago",
+   "rang": 3,
+   "points": 7,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-02-27",
+   "joueur": "Miguel",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-02-27",
+   "joueur": "Mouloud",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-02-27",
+   "joueur": "Eric",
+   "rang": 4,
+   "points": 4,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-02-27",
+   "joueur": "Sylvain",
+   "rang": 1,
+   "points": 15,
+   "kills": 3,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-02-27",
+   "joueur": "Daniel",
+   "rang": 2,
+   "points": 11,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-03-27",
+   "joueur": "Dago",
+   "rang": 5,
+   "points": 2,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-03-27",
+   "joueur": "Miguel",
+   "rang": 1,
+   "points": 15,
+   "kills": 4,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-03-27",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 11,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-03-27",
+   "joueur": "Eric",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-03-27",
+   "joueur": "Nico",
+   "rang": 4,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-03-27",
+   "joueur": "Gillou",
+   "rang": 3,
+   "points": 7,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-04-17",
+   "joueur": "Dago",
+   "rang": 4,
+   "points": 4,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-04-17",
+   "joueur": "Miguel",
+   "rang": 3,
+   "points": 7,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-04-17",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 11,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-04-17",
+   "joueur": "Eric",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-04-17",
+   "joueur": "Gillou",
+   "rang": 1,
+   "points": 15,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-04-17",
+   "joueur": "Nico",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-05-29",
+   "joueur": "Dago",
+   "rang": 5,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-05-29",
+   "joueur": "Miguel",
+   "rang": 6,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-05-29",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 11,
+   "kills": 1,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-05-29",
+   "joueur": "Eric",
+   "rang": 1,
+   "points": 15,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-05-29",
+   "joueur": "Gillou",
+   "rang": 4,
+   "points": 4,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-05-29",
+   "joueur": "Nico",
+   "rang": 3,
+   "points": 7,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-06-19",
+   "joueur": "Dago",
+   "rang": 3,
+   "points": 9,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-06-19",
+   "joueur": "Miguel",
+   "rang": 2,
+   "points": 13,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-06-19",
+   "joueur": "Jo",
+   "rang": 1,
+   "points": 17,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-06-19",
+   "joueur": "Eric",
+   "rang": 5,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-06-19",
+   "joueur": "Gillou",
+   "rang": 6,
+   "points": 2,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-06-19",
+   "joueur": "Nico",
+   "rang": 7,
+   "points": 0,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-06-19",
+   "joueur": "Sylvain",
+   "rang": 4,
+   "points": 6,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-09-18",
+   "joueur": "Dago",
+   "rang": 5,
+   "points": 10,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-09-18",
+   "joueur": "Miguel",
+   "rang": 4,
+   "points": 10,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-09-18",
+   "joueur": "Mouloud",
+   "rang": 3,
+   "points": 13,
+   "kills": 3,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-09-18",
+   "joueur": "Eric",
+   "rang": 7,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-09-18",
+   "joueur": "Gillou",
+   "rang": 2,
+   "points": 17,
+   "kills": 1,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-09-18",
+   "joueur": "Nico",
+   "rang": 6,
+   "points": 6,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-09-18",
+   "joueur": "Sylvain",
+   "rang": 8,
+   "points": 2,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-09-18",
+   "joueur": "Seb",
+   "rang": 9,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-09-18",
+   "joueur": "Aldo",
+   "rang": 1,
+   "points": 23,
+   "kills": 8,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-10-16",
+   "joueur": "Dago",
+   "rang": 7,
+   "points": 4,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-10-16",
+   "joueur": "Miguel",
+   "rang": 1,
+   "points": 21,
+   "kills": 2,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-10-16",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 17,
+   "kills": 2,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-10-16",
+   "joueur": "Eric",
+   "rang": 9,
+   "points": 0,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-10-16",
+   "joueur": "Gillou",
+   "rang": 4,
+   "points": 10,
+   "kills": 1,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-10-16",
+   "joueur": "Nico",
+   "rang": 3,
+   "points": 13,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-10-16",
+   "joueur": "Seb",
+   "rang": 8,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-10-16",
+   "joueur": "Aldo",
+   "rang": 6,
+   "points": 6,
+   "kills": 1,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-10-16",
+   "joueur": "Benoist",
+   "rang": 5,
+   "points": 8,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-11-20",
+   "joueur": "Miguel",
+   "rang": 7,
+   "points": 0,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-11-20",
+   "joueur": "Seb",
+   "rang": 6,
+   "points": 2,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-11-20",
+   "joueur": "Nico",
+   "rang": 5,
+   "points": 4,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-11-20",
+   "joueur": "Aldo",
+   "rang": 4,
+   "points": 6,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-11-20",
+   "joueur": "Eric",
+   "rang": 3,
+   "points": 9,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-11-20",
+   "joueur": "Mouloud",
+   "rang": 2,
+   "points": 13,
+   "kills": 6,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-11-20",
+   "joueur": "Gillou",
+   "rang": 1,
+   "points": 17,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-12-11",
+   "joueur": "Dago",
+   "rang": 3,
+   "points": 9,
+   "kills": 0,
+   "recaves": 2
+  },
+  {
+   "jour": "2026-12-11",
+   "joueur": "Miguel",
+   "rang": 1,
+   "points": 17,
+   "kills": 4,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-12-11",
+   "joueur": "Eric",
+   "rang": 7,
+   "points": 0,
+   "kills": 0,
+   "recaves": 1
+  },
+  {
+   "jour": "2026-12-11",
+   "joueur": "Gillou",
+   "rang": 5,
+   "points": 4,
+   "kills": 0,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-12-11",
+   "joueur": "Nico",
+   "rang": 4,
+   "points": 6,
+   "kills": 0,
+   "recaves": 2
+  },
+  {
+   "jour": "2026-12-11",
+   "joueur": "Seb",
+   "rang": 2,
+   "points": 13,
+   "kills": 1,
+   "recaves": 0
+  },
+  {
+   "jour": "2026-12-11",
+   "joueur": "Aldo",
+   "rang": 6,
+   "points": 2,
+   "kills": 5,
+   "recaves": 0
+  }
+ ]
+}
