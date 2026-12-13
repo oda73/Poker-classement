@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Importe l'historique du tableur Google Sheets « Parties » dans la base poker.db.
 
