@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Importe l'historique du tableur Google Sheets « Parties » dans la base poker.db.
 
@@ -27,7 +28,8 @@ CREATE TABLE IF NOT EXISTS resultats (
     joueur_id INTEGER NOT NULL REFERENCES joueurs(id),
     points INTEGER NOT NULL,
     kills INTEGER NOT NULL DEFAULT 0,
-    recaves INTEGER NOT NULL DEFAULT 0
+    recaves INTEGER NOT NULL DEFAULT 0,
+    gain INTEGER
 );
 CREATE TABLE IF NOT EXISTS soirees (
     jour TEXT PRIMARY KEY,
@@ -40,6 +42,16 @@ CREATE TABLE IF NOT EXISTS soirees (
 );
 """
 
+def _migrer(c):
+    """Ajoute les colonnes manquantes sur une base créée avec un ancien schéma."""
+    cols = {row[1] for row in c.execute("PRAGMA table_info(resultats)")}
+    if "kills" not in cols:
+        c.execute("ALTER TABLE resultats ADD COLUMN kills INTEGER NOT NULL DEFAULT 0")
+    if "recaves" not in cols:
+        c.execute("ALTER TABLE resultats ADD COLUMN recaves INTEGER NOT NULL DEFAULT 0")
+    if "gain" not in cols:
+        c.execute("ALTER TABLE resultats ADD COLUMN gain INTEGER")
+
 def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserver=False):
     with open(chemin_donnees, encoding="utf-8") as f:
         donnees = json.load(f)
@@ -49,6 +61,7 @@ def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserv
 
     with closing(sqlite3.connect(chemin_db)) as c, c:
         c.executescript(SCHEMA)
+        _migrer(c)
         if conserver:
             existants = {row[0] for row in c.execute("SELECT jour FROM soirees")}
         else:
@@ -70,9 +83,10 @@ def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserv
                       (s["jour"], s["lieu"], s["nb_joueurs"],
                        s["gain1"], s["gain2"], s["gain3"], s["faits"]))
             for r in par_jour.get(s["jour"], []):
-                c.execute("INSERT INTO resultats (jour, joueur_id, points, kills, recaves) "
-                          "VALUES (?,?,?,?,?)",
-                          (s["jour"], ids[r["joueur"]], r["points"], r["kills"], r["recaves"]))
+                c.execute("INSERT INTO resultats (jour, joueur_id, points, kills, recaves, gain) "
+                          "VALUES (?,?,?,?,?,?)",
+                          (s["jour"], ids[r["joueur"]], r["points"], r["kills"],
+                           r["recaves"], r.get("gain")))
             nb += 1
     mode = "complété" if conserver else "remplacée"
     print(f"Base {mode} : {nb} soirée(s) importée(s) depuis {chemin_donnees}")
