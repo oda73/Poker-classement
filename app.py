@@ -433,6 +433,12 @@ FORM_SOIREE = """
 
   <button type="submit">{% if modif %}Enregistrer{% else %}Créer la soirée{% endif %}</button>
 </form>
+{% if modif %}
+<form class="mini" method="post" action="/soiree/{{ jour }}/supprimer"
+      onsubmit="return confirm('Supprimer la soirée du {{ jour }} et tous ses résultats ?')">
+  <button type="submit" class="rouge">&#x1F5D1; Supprimer cette soirée</button>
+</form>
+{% endif %}
 <p class="petit"><a href="/soirees">&#x2190; Retour aux soirées</a></p>
 
 <template id="modele">{{ ligne('', '', '', '') }}</template>
@@ -576,6 +582,16 @@ def nouvelle_soiree():
 @app.route("/soiree/<jour>/modifier", methods=["GET", "POST"])
 def modifier_soiree(jour):
     return _page_soiree(jour)
+
+@app.route("/soiree/<jour>/supprimer", methods=["POST"])
+def supprimer_soiree(jour):
+    """Supprime une soirée saisie par erreur : fiche et résultats."""
+    with closing(db()) as c, c:
+        if c.execute("SELECT 1 FROM soirees WHERE jour=?", (jour,)).fetchone() is None:
+            abort(404, "Soirée inconnue")
+        c.execute("DELETE FROM resultats WHERE jour=?", (jour,))
+        c.execute("DELETE FROM soirees WHERE jour=?", (jour,))
+    return redirect("/soirees")
 
 @app.route("/resultat")
 def ancien_menu_resultat():
