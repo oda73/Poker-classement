@@ -42,6 +42,16 @@ CREATE TABLE IF NOT EXISTS soirees (
 );
 """
 
+def _migrer(c):
+    """Ajoute les colonnes manquantes sur une base créée avec un ancien schéma."""
+    cols = {row[1] for row in c.execute("PRAGMA table_info(resultats)")}
+    if "kills" not in cols:
+        c.execute("ALTER TABLE resultats ADD COLUMN kills INTEGER NOT NULL DEFAULT 0")
+    if "recaves" not in cols:
+        c.execute("ALTER TABLE resultats ADD COLUMN recaves INTEGER NOT NULL DEFAULT 0")
+    if "gain" not in cols:
+        c.execute("ALTER TABLE resultats ADD COLUMN gain INTEGER")
+
 def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserver=False):
     with open(chemin_donnees, encoding="utf-8") as f:
         donnees = json.load(f)
@@ -51,6 +61,7 @@ def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserv
 
     with closing(sqlite3.connect(chemin_db)) as c, c:
         c.executescript(SCHEMA)
+        _migrer(c)
         if conserver:
             existants = {row[0] for row in c.execute("SELECT jour FROM soirees")}
         else:
