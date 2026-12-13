@@ -233,6 +233,16 @@ def classement():
 
 SOIREES = """
 <h1>&#x1F4C5; Les soirées</h1>
+<form method="get" action="/soirees">
+  <label>Saison
+    <select name="saison" onchange="this.form.submit()">
+      <option value="">Toutes les saisons</option>
+      {% for s in saisons %}
+      <option value="{{ s }}" {% if s == saison %}selected{% endif %}>Saison {{ s }}</option>
+      {% endfor %}
+    </select>
+  </label>
+</form>
 <a class="bouton" href="/soiree">&#x2795; Ajouter une soirée</a>
 {% for s in soirees %}
   <h2>Soirée du {{ s['jour'] }}</h2>
@@ -278,6 +288,12 @@ def liste_soirees():
             FROM resultats r JOIN joueurs j ON j.id = r.joueur_id
             ORDER BY {points_effectifs_sql()} DESC, r.jour DESC, r.id
         """).fetchall()
+    saisons = sorted({saison_de(f["jour"]) for f in fiches}, reverse=True)
+    saison = request.args.get("saison", "")
+    if saison in saisons:
+        fiches = [f for f in fiches if saison_de(f["jour"]) == saison]
+    else:
+        saison = ""
     par_jour = defaultdict(list)
     for r in rows:
         par_jour[r["jour"]].append(r)
@@ -288,7 +304,8 @@ def liste_soirees():
             pts = r["points"] + r["kills"] - r["recaves"]
             lignes.append((i + 1, r["nom"], pts, r["kills"], r["recaves"], r["gain"]))
         soirees.append(dict(f, lignes=lignes))
-    return page("Classement Poker - Soirées", SOIREES, soirees=soirees)
+    return page("Classement Poker - Soirées", SOIREES, soirees=soirees,
+                saisons=saisons, saison=saison)
 
 # ---------- Outils de validation ----------
 
