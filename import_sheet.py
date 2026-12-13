@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS resultats (
     joueur_id INTEGER NOT NULL REFERENCES joueurs(id),
     points INTEGER NOT NULL,
     kills INTEGER NOT NULL DEFAULT 0,
-    recaves INTEGER NOT NULL DEFAULT 0
+    recaves INTEGER NOT NULL DEFAULT 0,
+    gain INTEGER
 );
 CREATE TABLE IF NOT EXISTS soirees (
     jour TEXT PRIMARY KEY,
@@ -71,9 +72,10 @@ def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserv
                       (s["jour"], s["lieu"], s["nb_joueurs"],
                        s["gain1"], s["gain2"], s["gain3"], s["faits"]))
             for r in par_jour.get(s["jour"], []):
-                c.execute("INSERT INTO resultats (jour, joueur_id, points, kills, recaves) "
-                          "VALUES (?,?,?,?,?)",
-                          (s["jour"], ids[r["joueur"]], r["points"], r["kills"], r["recaves"]))
+                c.execute("INSERT INTO resultats (jour, joueur_id, points, kills, recaves, gain) "
+                          "VALUES (?,?,?,?,?,?)",
+                          (s["jour"], ids[r["joueur"]], r["points"], r["kills"],
+                           r["recaves"], r.get("gain")))
             nb += 1
     mode = "complété" if conserver else "remplacée"
     print(f"Base {mode} : {nb} soirée(s) importée(s) depuis {chemin_donnees}")

@@ -51,6 +51,9 @@ def init_db():
             c.execute("ALTER TABLE resultats ADD COLUMN kills INTEGER NOT NULL DEFAULT 0")
         if "recaves" not in cols:
             c.execute("ALTER TABLE resultats ADD COLUMN recaves INTEGER NOT NULL DEFAULT 0")
+        # Migration douce : gain net de chaque joueur (mise et recaves déduites)
+        if "gain" not in cols:
+            c.execute("ALTER TABLE resultats ADD COLUMN gain INTEGER")
         # Migration douce : créer une fiche soirée pour chaque date déjà saisie
         c.execute("INSERT OR IGNORE INTO soirees (jour) SELECT DISTINCT jour FROM resultats")
 
@@ -101,6 +104,8 @@ HEAD = """
  .nav a{text-decoration:none;color:#2c7be5;font-weight:bold}
  .info{color:#555;font-size:.92em;margin:6px 0}
  .gains{background:#fff8e1;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em}
+ .gains-ligne{display:flex;gap:6px;margin-top:8px}
+ .gains-ligne label{flex:1;margin:0}
  .faits{background:#eef5ff;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em}
  .petit a{color:#2c7be5;font-size:.9em}
  a.bouton{display:block;text-align:center;background:#2c7be5;color:#fff;padding:10px;border-radius:6px;text-decoration:none;font-weight:bold;margin:12px 0}
@@ -179,7 +184,8 @@ CLASSEMENT = """
 {% endfor %}
 </table>
 <p class="info">Points = somme des points de chaque soirée + 1 par kill − 1 par recave.
-   Victoires = soirées terminées à la 1<sup>re</sup> place.</p>
+   Victoires = soirées terminées à la 1<sup>re</sup> place.
+   Gains = somme des gains de chaque soirée, mise de 5 &euro; et recaves déduites.</p>
 """
 
 def saison_de(jour):
@@ -190,11 +196,9 @@ def saison_de(jour):
 def classement():
     with closing(db()) as c:
         rows = c.execute("""
-            SELECT r.jour, j.nom, r.points, r.kills, r.recaves
+            SELECT r.jour, j.nom, r.points, r.kills, r.recaves, r.gain
             FROM resultats r JOIN joueurs j ON j.id = r.joueur_id
         """).fetchall()
-        gains = c.execute("SELECT jour, gain1, gain2, gain3 FROM soirees").fetchall()
-    gain_par_jour = {g["jour"]: (g["gain1"], g["gain2"], g["gain3"]) for g in gains}
 
     saisons = sorted({saison_de(r["jour"]) for r in rows}, reverse=True)
     saison = request.args.get("saison", "")
@@ -203,7 +207,7 @@ def classement():
     else:
         saison = ""
 
-    # Classement de chaque soirée (aux points effectifs) pour attribuer les gains par rang
+    # Classement de chaque soirée (aux points effectifs) pour compter les victoires
     par_jour = defaultdict(list)
     for r in rows:
         par_jour[r["jour"]].append(r)
@@ -211,17 +215,15 @@ def classement():
                                   "wins": 0, "nb": 0, "gain": 0})
     for jour, res in par_jour.items():
         res.sort(key=lambda r: r["points"] + r["kills"] - r["recaves"], reverse=True)
-        g = gain_par_jour.get(jour, (None, None, None))
         for i, r in enumerate(res):
             t = totaux[r["nom"]]
             t["pts"] += r["points"] + r["kills"] - r["recaves"]
             t["kills"] += r["kills"]
             t["recaves"] += r["recaves"]
             t["nb"] += 1
+            t["gain"] += r["gain"] or 0
             if i == 0:
                 t["wins"] += 1
-            if i < 3 and g[i]:
-                t["gain"] += g[i]
     lignes = [(i + 1, nom, v["pts"], v["kills"], v["recaves"], v["wins"], v["nb"], v["gain"])
               for i, (nom, v) in enumerate(
                   sorted(totaux.items(), key=lambda kv: (-kv[1]["pts"], -kv[1]["gain"])))]
@@ -255,7 +257,7 @@ SOIREES = """
       <td>{{ i }}</td><td>{{ nom }}</td><td>{{ pts }}</td>
       <td {% if not kills %}class="zero"{% endif %}>{{ kills }}</td>
       <td {% if not recaves %}class="zero"{% endif %}>{{ recaves }}</td>
-      <td>{% if gain %}{{ gain }} &euro;{% endif %}</td></tr>
+      <td>{% if gain is not none %}{{ gain }} &euro;{% endif %}</td></tr>
   {% endfor %}
   </table>
   {% else %}
@@ -272,7 +274,7 @@ def liste_soirees():
     with closing(db()) as c:
         fiches = c.execute("SELECT * FROM soirees ORDER BY jour DESC").fetchall()
         rows = c.execute(f"""
-            SELECT r.jour, j.nom, r.points, r.kills, r.recaves
+            SELECT r.jour, j.nom, r.points, r.kills, r.recaves, r.gain
             FROM resultats r JOIN joueurs j ON j.id = r.joueur_id
             ORDER BY {points_effectifs_sql()} DESC, r.jour DESC, r.id
         """).fetchall()
@@ -281,12 +283,10 @@ def liste_soirees():
         par_jour[r["jour"]].append(r)
     soirees = []
     for f in fiches:
-        g = (f["gain1"], f["gain2"], f["gain3"])
         lignes = []
         for i, r in enumerate(par_jour.get(f["jour"], [])):
             pts = r["points"] + r["kills"] - r["recaves"]
-            gain = g[i] if i < 3 else None
-            lignes.append((i + 1, r["nom"], pts, r["kills"], r["recaves"], gain))
+            lignes.append((i + 1, r["nom"], pts, r["kills"], r["recaves"], r["gain"]))
         soirees.append(dict(f, lignes=lignes))
     return page("Classement Poker - Soirées", SOIREES, soirees=soirees)
 
@@ -301,6 +301,24 @@ def _gains_automatiques(rows):
     gain2 = 10 if n >= 2 else 0
     gain1 = total - gain2 - gain3
     return gain1, gain2, gain3
+
+def _lire_gains(form, auto):
+    """Gains des trois premières places ; champ vide = valeur calculée par défaut."""
+    gains = []
+    for champ, defaut in zip(("gain1", "gain2", "gain3"), auto):
+        brut = form.get(champ, "").strip()
+        if not brut:
+            gains.append(defaut)
+        elif re.fullmatch(r"[0-9]+", brut):
+            gains.append(int(brut))
+        else:
+            return None, "Les gains doivent être des nombres entiers positifs."
+    return gains, None
+
+def _gain_net(gains, rang, recaves):
+    """Gain enregistré au classement : gain de rang − mise de 5 € − 5 € par recave."""
+    brut = gains[rang - 1] if rang <= 3 else 0
+    return brut - 5 - 5 * recaves
 
 def _lire_resultats(form):
     """Liste de (joueur_id, rang, kills, recaves) saisis ; lignes entièrement vides ignorées."""
@@ -374,16 +392,27 @@ FORM_SOIREE = """
     </select>
   </label>
   <label>Faits marquants <textarea name="faits" placeholder="Main du soir, bad beat, ...">{{ f.get('faits', '') }}</textarea></label>
-  <p class="gains" id="apercu-gains" hidden></p>
+
+  <fieldset>
+    <legend>&#x1F4B0; Gains</legend>
+    <p class="info">Par d&eacute;faut : total = nb de joueurs &times; 5 &euro; + recaves &times; 5 &euro;,
+       3<sup>e</sup> = 5 &euro;, 2<sup>e</sup> = 10 &euro;, 1<sup>er</sup> = le reste.
+       Modifiables manuellement ; au classement, la mise de 5 &euro; et les recaves
+       de chaque joueur sont d&eacute;duites.</p>
+    <div class="gains-ligne">
+      <label>1<sup>er</sup> (&euro;) <input type="number" step="1" min="0" id="gain1" name="gain1" value="{{ f.get('gain1', '') }}"></label>
+      <label>2<sup>e</sup> (&euro;) <input type="number" step="1" min="0" id="gain2" name="gain2" value="{{ f.get('gain2', '') }}"></label>
+      <label>3<sup>e</sup> (&euro;) <input type="number" step="1" min="0" id="gain3" name="gain3" value="{{ f.get('gain3', '') }}"></label>
+    </div>
+    <p class="gains" id="apercu-gains" hidden></p>
+  </fieldset>
 
   <fieldset>
     <legend>&#x1F3C6; Résultats</legend>
     <p class="info">Saisissez le rang final de chaque joueur (1 = vainqueur).
        Points = (nb de joueurs &minus; rang) &times; 2, bonus : 1<sup>er</sup> +5,
        2<sup>e</sup> +3, 3<sup>e</sup> +1.
-       K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune).
-       Gains : 5 &euro; par joueur et par recave, 3<sup>e</sup> = 5 &euro;,
-       2<sup>e</sup> = 10 &euro;, 1<sup>er</sup> prend le reste.</p>
+       K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune).</p>
     {% if not joueurs %}
     <p class="info">Aucun joueur pour l'instant : ajoutez-les d'abord via <a href="/joueur">« &#x1F464; Joueurs »</a>.</p>
     {% endif %}
@@ -410,6 +439,16 @@ FORM_SOIREE = """
 <script>
 (function () {
   var conteneur = document.getElementById('lignes');
+  var gainsInputs = ['gain1', 'gain2', 'gain3'].map(function (id) {
+    return document.getElementById(id);
+  });
+  var modifie = gainsInputs.map(function (i) { return i.value !== ''; });
+  gainsInputs.forEach(function (inp, i) {
+    inp.addEventListener('input', function () {
+      modifie[i] = inp.value !== '';
+      majGains();
+    });
+  });
   document.getElementById('ajout-ligne').addEventListener('click', function () {
     conteneur.appendChild(document.getElementById('modele').content.cloneNode(true));
     majGains();
@@ -435,14 +474,16 @@ FORM_SOIREE = """
     var rec = joueurs.reduce(function (s, l) {
       return s + (parseInt(l.querySelector('input[name="recaves"]').value, 10) || 0);
     }, 0);
+    var total = n * 5 + rec * 5;
+    var auto = [total, n >= 2 ? 10 : 0, n >= 3 ? 5 : 0];
+    auto[0] = total - auto[1] - auto[2];
+    gainsInputs.forEach(function (inp, i) {
+      if (!modifie[i]) inp.value = auto[i];
+    });
     var box = document.getElementById('apercu-gains');
     if (!n) { box.hidden = true; return; }
-    var total = n * 5 + rec * 5;
-    var g3 = n >= 3 ? 5 : 0, g2 = n >= 2 ? 10 : 0, g1 = total - g2 - g3;
-    box.innerHTML = '&#x1F4B0; Gains (total ' + total + ' &euro;) : '
-      + '1<sup>er</sup> ' + g1 + ' &euro;'
-      + (n >= 2 ? ' &middot; 2<sup>e</sup> ' + g2 + ' &euro;' : '')
-      + (n >= 3 ? ' &middot; 3<sup>e</sup> ' + g3 + ' &euro;' : '');
+    box.innerHTML = '&#x1F4B0; Cagnotte : ' + total + ' &euro; ('
+      + n + ' joueur(s), ' + rec + ' recave(s))';
     box.hidden = false;
   }
   majGains();
@@ -488,6 +529,9 @@ def _page_soiree(jour=None):
                 erreur = "Date invalide."
         if not erreur:
             erreur = _erreur_resultats(rows, ids_valides)
+        gains = None
+        if not erreur:
+            gains, erreur = _lire_gains(request.form, _gains_automatiques(rows))
         if not erreur and not modif:
             with closing(db()) as c:
                 if c.execute("SELECT 1 FROM soirees WHERE jour=?", (jour_saisi,)).fetchone():
@@ -502,14 +546,14 @@ def _page_soiree(jour=None):
                          WHERE jour=?""",
                       (request.form.get("lieu", "").strip(),
                        len(rows),
-                       *_gains_automatiques(rows),
+                       *gains,
                        request.form.get("faits", "").strip(),
                        jour_saisi))
             c.execute("DELETE FROM resultats WHERE jour=?", (jour_saisi,))
-            c.executemany("INSERT INTO resultats (jour, joueur_id, points, kills, recaves) "
-                          "VALUES (?,?,?,?,?)",
+            c.executemany("INSERT INTO resultats (jour, joueur_id, points, kills, recaves, gain) "
+                          "VALUES (?,?,?,?,?,?)",
                           [(jour_saisi, int(j), _points_du_rang(int(rg), len(rows)),
-                            int(k), int(r))
+                            int(k), int(r), _gain_net(gains, int(rg), int(r)))
                            for j, rg, k, r in rows])
         return redirect("/soirees")
 
