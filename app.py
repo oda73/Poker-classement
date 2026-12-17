@@ -85,46 +85,66 @@ NAV = ('<div class="nav">'
        '</div>')
 
 def _svg_jetons():
-    """Tuile SVG de jetons de poker réalistes (dégradés, inclinaisons, ombre, reflet)."""
+    """Tuile SVG de piles de jetons de poker (plongée légère, piles dérangées)."""
     tons = {
-        "blanc": ("#ffffff", "#e7e4dc", "#b6b1a4", "#4a5a66"),
-        "bleu":  ("#3f7fce", "#1e5aa8", "#123a70", "#ffffff"),
-        "rouge": ("#e04a45", "#c62828", "#7e1616", "#ffffff"),
-        "vert":  ("#2f9d63", "#1b7a45", "#0c4a28", "#ffffff"),
-        "noir":  ("#4a5158", "#23272b", "#0b0d0f", "#c8ccd2"),
+        "blanc": ("#ffffff", "#e7e4dc", "#b6b1a4", "#a29d90"),
+        "bleu":  ("#3f7fce", "#1e5aa8", "#123a70", "#0f305a"),
+        "rouge": ("#e04a45", "#c62828", "#7e1616", "#6b1212"),
+        "vert":  ("#2f9d63", "#1b7a45", "#0c4a28", "#093a1f"),
+        "noir":  ("#4a5158", "#23272b", "#0b0d0f", "#08090b"),
     }
     noms = list(tons)
-    jetons = [
-        (80, 90, -14, "rouge"), (335, 130, 22, "bleu"),
-        (140, 310, 34, "noir"), (435, 385, -24, "vert"),
-        (250, 45, 10, "blanc"), (20, 455, -32, "bleu"),
-        (468, 245, 48, "rouge"),
+    piles = [
+        (105, 165, -7, ["rouge", "bleu", "noir", "rouge", "bleu", "rouge"]),
+        (350, 130, 9, ["vert", "blanc", "vert", "noir"]),
+        (245, 340, -4, ["blanc", "bleu", "blanc"]),
+        (425, 300, 12, ["noir", "rouge", "vert", "noir", "bleu"]),
+        (60, 410, -14, ["vert", "rouge"]),
+        (330, 445, 6, ["rouge", "noir"]),
     ]
     defs = ["<filter id='fl' x='-40%' y='-40%' width='180%' height='180%'>"
             "<feGaussianBlur stdDeviation='3'/></filter>"]
-    for i, (clair, base, fonce, _spots) in enumerate(tons.values()):
+    for i, (clair, base, fonce, _tranche) in enumerate(tons.values()):
         defs.append(
-            f"<radialGradient id='g{i}' cx='0.35' cy='0.3' r='0.8'>"
+            f"<radialGradient id='g{i}' cx='0.38' cy='0.3' r='0.85'>"
             f"<stop offset='0' stop-color='{clair}'/>"
             f"<stop offset='0.55' stop-color='{base}'/>"
             f"<stop offset='1' stop-color='{fonce}'/></radialGradient>")
+
+    def tranche(x, y, i, foncement):
+        return (f"<ellipse cx='{x}' cy='{y}' rx='42' ry='16.5' fill='{foncement}'/>"
+                f"<ellipse cx='{x}' cy='{y - 2.6}' rx='42' ry='16.5'"
+                f" fill='url(#g{i})' opacity='0.55'/>")
+
+    def dessus(x, y, i, spots):
+        return (
+            f"<ellipse cx='{x}' cy='{y}' rx='42' ry='16.5' fill='url(#g{i})'/>"
+            f"<ellipse cx='{x}' cy='{y}' rx='37' ry='13.4' fill='none' stroke='{spots}'"
+            f" stroke-opacity='0.85' stroke-width='5.5' stroke-dasharray='13.5 14.3'/>"
+            f"<ellipse cx='{x}' cy='{y}' rx='24' ry='9.2' fill='#000' fill-opacity='0.14'/>"
+            f"<ellipse cx='{x}' cy='{y}' rx='24' ry='9.2' fill='none' stroke='{spots}'"
+            f" stroke-opacity='0.5' stroke-width='2'/>"
+            f"<ellipse cx='{x - 12}' cy='{y - 6}' rx='13' ry='5' fill='#fff' opacity='0.16'/>")
+
     corps = []
-    for x, y, rot, nom in jetons:
-        i = noms.index(nom)
-        _clair, _base, _fonce, spots = tons[nom]
+    for px, py, rot, pile in piles:
+        haut = len(pile) - 1
+        ombre = (f"<ellipse cx='{px + 5}' cy='{py + 9}' rx='52' ry='21'"
+                 f" fill='#000' opacity='0.55' filter='url(#fl)'/>")
+        jetons_pile = []
+        for k, nom in enumerate(pile):
+            i = noms.index(nom)
+            foncement = tons[nom][3]
+            spots = "#4a5a66" if nom == "blanc" else "#ffffff"
+            x = px + (k % 3 - 1) * 1.6
+            y = py - k * 7.2 + ((k * 13) % 3 - 1)
+            jetons_pile.append(tranche(x, y, i, foncement))
+            if k == haut:
+                jetons_pile.append(dessus(x, y - 2.6, i, spots))
         corps.append(
-            f"<g transform='rotate({rot} {x} {y})' opacity='0.45'>"
-            f"<ellipse cx='{x + 4}' cy='{y + 7}' rx='47' ry='45' fill='#000'"
-            f" opacity='0.5' filter='url(#fl)'/>"
-            f"<circle cx='{x}' cy='{y}' r='46' fill='url(#g{i})'/>"
-            f"<circle cx='{x}' cy='{y}' r='41.5' fill='none' stroke='{spots}'"
-            f" stroke-opacity='0.85' stroke-width='9' stroke-dasharray='19 24.4'/>"
-            f"<circle cx='{x}' cy='{y}' r='30' fill='#000' fill-opacity='0.15'/>"
-            f"<circle cx='{x}' cy='{y}' r='30' fill='none' stroke='{spots}'"
-            f" stroke-opacity='0.5' stroke-width='2.5'/>"
-            f"<ellipse cx='{x - 14}' cy='{y - 18}' rx='18' ry='9' fill='#fff'"
-            f" opacity='0.16' transform='rotate(-30 {x - 14} {y - 18})'/>"
-            "</g>")
+            f"<g transform='rotate({rot} {px} {py})' opacity='0.42'>"
+            + ombre + "".join(jetons_pile) + "</g>")
+
     return ("<svg xmlns='http://www.w3.org/2000/svg' width='480' height='480'"
             " viewBox='0 0 480 480'><defs>" + "".join(defs) + "</defs>"
             + "".join(corps) + "</svg>")
