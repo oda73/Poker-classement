@@ -5,7 +5,6 @@ import sqlite3
 from collections import defaultdict
 from contextlib import closing
 from datetime import date
-from urllib.parse import quote
 
 from flask import Flask, request, redirect, render_template_string, abort
 
@@ -84,70 +83,6 @@ NAV = ('<div class="nav">'
        '<a href="/joueur">&#x1F464; Joueurs</a>'
        '</div>')
 
-def _svg_jetons():
-    """Tuile SVG de piles de jetons de poker (plongée légère, piles dérangées)."""
-    tons = {
-        "blanc": ("#ffffff", "#e7e4dc", "#b6b1a4", "#a29d90"),
-        "bleu":  ("#3f7fce", "#1e5aa8", "#123a70", "#0f305a"),
-        "rouge": ("#e04a45", "#c62828", "#7e1616", "#6b1212"),
-        "vert":  ("#2f9d63", "#1b7a45", "#0c4a28", "#093a1f"),
-        "noir":  ("#4a5158", "#23272b", "#0b0d0f", "#08090b"),
-    }
-    noms = list(tons)
-    piles = [
-        (105, 165, -7, ["rouge", "bleu", "noir", "rouge", "bleu", "rouge"]),
-        (350, 130, 9, ["vert", "blanc", "vert", "noir"]),
-        (245, 340, -4, ["blanc", "bleu", "blanc"]),
-        (425, 300, 12, ["noir", "rouge", "vert", "noir", "bleu"]),
-        (60, 410, -14, ["vert", "rouge"]),
-        (330, 445, 6, ["rouge", "noir"]),
-    ]
-    defs = ["<filter id='fl' x='-40%' y='-40%' width='180%' height='180%'>"
-            "<feGaussianBlur stdDeviation='3'/></filter>"]
-    for i, (clair, base, fonce, _tranche) in enumerate(tons.values()):
-        defs.append(
-            f"<radialGradient id='g{i}' cx='0.38' cy='0.3' r='0.85'>"
-            f"<stop offset='0' stop-color='{clair}'/>"
-            f"<stop offset='0.55' stop-color='{base}'/>"
-            f"<stop offset='1' stop-color='{fonce}'/></radialGradient>")
-
-    def tranche(x, y, i, foncement):
-        return (f"<ellipse cx='{x}' cy='{y}' rx='42' ry='16.5' fill='{foncement}'/>"
-                f"<ellipse cx='{x}' cy='{y - 2.6}' rx='42' ry='16.5'"
-                f" fill='url(#g{i})' opacity='0.55'/>")
-
-    def dessus(x, y, i, spots):
-        return (
-            f"<ellipse cx='{x}' cy='{y}' rx='42' ry='16.5' fill='url(#g{i})'/>"
-            f"<ellipse cx='{x}' cy='{y}' rx='37' ry='13.4' fill='none' stroke='{spots}'"
-            f" stroke-opacity='0.85' stroke-width='5.5' stroke-dasharray='13.5 14.3'/>"
-            f"<ellipse cx='{x}' cy='{y}' rx='24' ry='9.2' fill='#000' fill-opacity='0.14'/>"
-            f"<ellipse cx='{x}' cy='{y}' rx='24' ry='9.2' fill='none' stroke='{spots}'"
-            f" stroke-opacity='0.5' stroke-width='2'/>"
-            f"<ellipse cx='{x - 12}' cy='{y - 6}' rx='13' ry='5' fill='#fff' opacity='0.16'/>")
-
-    corps = []
-    for px, py, rot, pile in piles:
-        haut = len(pile) - 1
-        ombre = (f"<ellipse cx='{px + 5}' cy='{py + 9}' rx='52' ry='21'"
-                 f" fill='#000' opacity='0.55' filter='url(#fl)'/>")
-        jetons_pile = []
-        for k, nom in enumerate(pile):
-            i = noms.index(nom)
-            foncement = tons[nom][3]
-            spots = "#4a5a66" if nom == "blanc" else "#ffffff"
-            x = px + (k % 3 - 1) * 1.6
-            y = py - k * 7.2 + ((k * 13) % 3 - 1)
-            jetons_pile.append(tranche(x, y, i, foncement))
-            if k == haut:
-                jetons_pile.append(dessus(x, y - 2.6, i, spots))
-        corps.append(
-            f"<g transform='rotate({rot} {px} {py})' opacity='0.42'>"
-            + ombre + "".join(jetons_pile) + "</g>")
-
-    return ("<svg xmlns='http://www.w3.org/2000/svg' width='480' height='480'"
-            " viewBox='0 0 480 480'><defs>" + "".join(defs) + "</defs>"
-            + "".join(corps) + "</svg>")
 HEAD = """
 <!doctype html>
 <html lang="fr"><meta charset="utf-8">
@@ -156,45 +91,45 @@ HEAD = """
 <title>{{ titre }}</title>
 <style>
  body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;
-   padding:24px 14px 56px;color:#e8ecf1;
-   background:url("data:image/svg+xml,__FOND_JETONS__") repeat fixed,
-   radial-gradient(1100px 640px at 50% -8%,#161b17 0%,#0c0e0d 45%,#050505 100%) fixed}
- h1{font-size:1.5em;color:#f2d98a;margin:16px 0 12px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+   padding:24px 14px 56px;color:#ece7df;
+   background:linear-gradient(rgba(10,6,2,.66),rgba(10,6,2,.78)),
+   url("/static/fond.png") center/cover fixed no-repeat #0a0705}
+ h1{font-size:1.5em;color:#ffa63d;margin:16px 0 12px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
  h2{margin-top:34px;font-size:1.12em;color:#dfe7f2}
- table{width:100%;border-collapse:separate;border-spacing:0;background:rgba(12,15,13,.88);
+ table{width:100%;border-collapse:separate;border-spacing:0;background:rgba(18,12,6,.88);
    border:1px solid rgba(255,255,255,.09);border-radius:12px;overflow:hidden;margin:10px 0 16px;
    box-shadow:0 6px 18px rgba(0,0,0,.35)}
- th{font-size:.72em;text-transform:uppercase;letter-spacing:.08em;color:#9fb3a8;
-   background:rgba(255,255,255,.05);padding:10px;text-align:left}
+ th{font-size:.72em;text-transform:uppercase;letter-spacing:.08em;color:#c9a97f;
+   background:rgba(255,166,61,.06);padding:10px;text-align:left}
  td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.06)}
  tr:last-child td{border-bottom:0}
- tr:hover td{background:rgba(255,255,255,.04)}
- .podium td:first-child{font-weight:700;color:#f2d98a}
- form{margin:22px 0;padding:16px 18px;background:rgba(12,15,13,.88);border:1px solid rgba(255,255,255,.09);
+ tr:hover td{background:rgba(255,166,61,.05)}
+ .podium td:first-child{font-weight:700;color:#ffa63d}
+ form{margin:22px 0;padding:16px 18px;background:rgba(18,12,6,.88);border:1px solid rgba(255,255,255,.09);
    border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
- label{display:block;margin-top:10px;font-size:.92em;color:#c6d2c9}
+ label{display:block;margin-top:10px;font-size:.92em;color:#d8c9b4}
  input,select,textarea,button{padding:9px 10px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px}
- input,select,textarea{background:#141a16;color:#eef2ee;border:1px solid #2b352e;font-family:inherit}
+ input,select,textarea{background:#191009;color:#f3ede4;border:1px solid #3f2d18;font-family:inherit}
  textarea{font-family:inherit;min-height:70px}
- input:focus,select:focus,textarea:focus{outline:none;border-color:#f2d98a;box-shadow:0 0 0 3px rgba(242,217,138,.14)}
- input::placeholder,textarea::placeholder{color:#7d8a80}
- button{background:linear-gradient(180deg,#2f7d4f,#215f3e);color:#fff;border:0;cursor:pointer;
+ input:focus,select,textarea:focus{outline:none;border-color:#ffa63d;box-shadow:0 0 0 3px rgba(255,166,61,.16)}
+ input::placeholder,textarea::placeholder{color:#8a7a64}
+ button{background:linear-gradient(180deg,#e8862a,#c46411);color:#fff;border:0;cursor:pointer;
    font-weight:600;letter-spacing:.02em;box-shadow:0 3px 10px rgba(0,0,0,.35)}
  button:hover{filter:brightness(1.12)}
  button:active{transform:translateY(1px)}
  .nav{margin:0 0 18px;display:flex;flex-wrap:wrap;gap:8px}
- .nav a{text-decoration:none;color:#f2d98a;font-weight:600;font-size:.92em;background:rgba(0,0,0,.35);
-   border:1px solid rgba(242,217,138,.28);padding:7px 14px;border-radius:999px}
- .nav a:hover{background:rgba(242,217,138,.12)}
- .info{color:#a9b8ad;font-size:.92em;margin:6px 0}
- .gains{background:rgba(242,217,138,.10);border:1px solid rgba(242,217,138,.28);border-radius:10px;
+ .nav a{text-decoration:none;color:#ffa63d;font-weight:600;font-size:.92em;background:rgba(0,0,0,.4);
+   border:1px solid rgba(255,166,61,.35);padding:7px 14px;border-radius:999px}
+ .nav a:hover{background:rgba(255,166,61,.14)}
+ .info{color:#bfae97;font-size:.92em;margin:6px 0}
+ .gains{background:rgba(255,166,61,.10);border:1px solid rgba(255,166,61,.32);border-radius:10px;
    padding:9px 12px;margin:6px 0;font-size:.95em}
  .gains-ligne{display:flex;gap:6px;margin-top:8px}
  .gains-ligne label{flex:1;margin:0}
  .faits{background:rgba(96,150,255,.10);border:1px solid rgba(96,150,255,.28);border-radius:10px;
    padding:9px 12px;margin:6px 0;font-size:.95em}
- .petit a{color:#f2d98a;font-size:.9em}
- a.bouton{display:block;text-align:center;background:linear-gradient(180deg,#2f7d4f,#215f3e);color:#fff;
+ .petit a{color:#ffa63d;font-size:.9em}
+ a.bouton{display:block;text-align:center;background:linear-gradient(180deg,#e8862a,#c46411);color:#fff;
    padding:11px;border-radius:10px;text-decoration:none;font-weight:600;margin:14px 0;
    box-shadow:0 3px 10px rgba(0,0,0,.35)}
  .ligne{display:flex;gap:6px;align-items:center}
@@ -203,14 +138,14 @@ HEAD = """
  .ligne input.kr{flex:none;width:58px;text-align:center}
  .ligne .suppr{width:44px;flex:none;background:linear-gradient(180deg,#c74b42,#a33229);box-shadow:none}
  .entetes{display:flex;gap:6px;align-items:center;font-weight:600;font-size:.78em;text-transform:uppercase;
-   letter-spacing:.06em;color:#9fb3a8;margin:4px 0}
+   letter-spacing:.06em;color:#c9a97f;margin:4px 0}
  .entetes .h-j{flex:2}
  .entetes .h-p{flex:1}
  .entetes .h-kr{flex:none;width:58px;text-align:center}
  .entetes .h-x{flex:none;width:44px}
- button.secondaire{background:linear-gradient(180deg,#5c6b62,#47554d);box-shadow:none}
+ button.secondaire{background:linear-gradient(180deg,#6b5b47,#4d4132);box-shadow:none}
  fieldset{border:1px solid rgba(255,255,255,.15);border-radius:10px;margin:14px 0;padding:10px 12px}
- legend{font-weight:600;padding:0 6px;color:#f2d98a}
+ legend{font-weight:600;padding:0 6px;color:#ffa63d}
  .erreur{color:#ffb4ab;background:rgba(199,75,66,.16);border:1px solid rgba(199,75,66,.45);
    border-radius:10px;padding:9px 12px;margin:6px 0;font-weight:600}
  form.mini{display:flex;gap:6px;align-items:center;margin:0;padding:0;background:none;border:0;
@@ -219,13 +154,11 @@ HEAD = """
  .mini button{width:auto;margin:0;flex:none}
  button.rouge{background:linear-gradient(180deg,#c74b42,#a33229);box-shadow:none}
  td.act{width:1%;white-space:nowrap}
- td.zero{color:#6f7d72}
+ td.zero{color:#7d6f5c}
  :root{color-scheme:dark}
 </style>
 {{ nav|safe }}
 """
-HEAD = HEAD.replace("__FOND_JETONS__", quote(_svg_jetons(), safe=""))
-
 def page(titre, corps, **ctx):
     """Assemble l'en-tête commun et le corps de la page (autoescape Jinja actif)."""
     return render_template_string(HEAD + corps, titre=titre, nav=NAV, **ctx)
