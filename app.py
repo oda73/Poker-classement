@@ -92,20 +92,20 @@ HEAD = """
 <style>
  body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;
    padding:24px 14px 56px;color:#ece7df;
-   background:linear-gradient(rgba(10,6,2,.66),rgba(10,6,2,.78)),
+   background:linear-gradient(rgba(5,3,1,.84),rgba(5,3,1,.9)),
    url("/static/fond.png") center/cover fixed no-repeat #0a0705}
  h1{font-size:1.5em;color:#ffa63d;margin:16px 0 12px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
  h2{margin-top:34px;font-size:1.12em;color:#dfe7f2}
- table{width:100%;border-collapse:separate;border-spacing:0;background:rgba(18,12,6,.88);
+ table{width:100%;border-collapse:separate;border-spacing:0;background:rgba(16,10,5,.97);
    border:1px solid rgba(255,255,255,.09);border-radius:12px;overflow:hidden;margin:10px 0 16px;
    box-shadow:0 6px 18px rgba(0,0,0,.35)}
  th{font-size:.72em;text-transform:uppercase;letter-spacing:.08em;color:#c9a97f;
-   background:rgba(255,166,61,.06);padding:10px;text-align:left}
+   background:rgba(255,166,61,.08);padding:10px;text-align:left}
  td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.06)}
  tr:last-child td{border-bottom:0}
  tr:hover td{background:rgba(255,166,61,.05)}
  .podium td:first-child{font-weight:700;color:#ffa63d}
- form{margin:22px 0;padding:16px 18px;background:rgba(18,12,6,.88);border:1px solid rgba(255,255,255,.09);
+ form{margin:22px 0;padding:16px 18px;background:rgba(16,10,5,.97);border:1px solid rgba(255,255,255,.09);
    border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
  label{display:block;margin-top:10px;font-size:.92em;color:#d8c9b4}
  input,select,textarea,button{padding:9px 10px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px}
