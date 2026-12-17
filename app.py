@@ -85,27 +85,49 @@ NAV = ('<div class="nav">'
        '</div>')
 
 def _svg_jetons():
-    """Tuile SVG de jetons de poker (répétée en fond d'écran, transparence discrète)."""
+    """Tuile SVG de jetons de poker réalistes (dégradés, inclinaisons, ombre, reflet)."""
+    tons = {
+        "blanc": ("#ffffff", "#e7e4dc", "#b6b1a4", "#4a5a66"),
+        "bleu":  ("#3f7fce", "#1e5aa8", "#123a70", "#ffffff"),
+        "rouge": ("#e04a45", "#c62828", "#7e1616", "#ffffff"),
+        "vert":  ("#2f9d63", "#1b7a45", "#0c4a28", "#ffffff"),
+        "noir":  ("#4a5158", "#23272b", "#0b0d0f", "#c8ccd2"),
+    }
+    noms = list(tons)
     jetons = [
-        (70, 85, -12, "#b3261e"), (330, 140, 18, "#1f4e8c"),
-        (150, 305, 30, "#8a6d1d"), (430, 390, -20, "#1a6b3c"),
-        (250, 55, 8, "#1a6b3c"), (25, 455, -30, "#1f4e8c"),
-        (465, 250, 45, "#b3261e"),
+        (80, 90, -14, "rouge"), (335, 130, 22, "bleu"),
+        (140, 310, 34, "noir"), (435, 385, -24, "vert"),
+        (250, 45, 10, "blanc"), (20, 455, -32, "bleu"),
+        (468, 245, 48, "rouge"),
     ]
+    defs = ["<filter id='fl' x='-40%' y='-40%' width='180%' height='180%'>"
+            "<feGaussianBlur stdDeviation='3'/></filter>"]
+    for i, (clair, base, fonce, _spots) in enumerate(tons.values()):
+        defs.append(
+            f"<radialGradient id='g{i}' cx='0.35' cy='0.3' r='0.8'>"
+            f"<stop offset='0' stop-color='{clair}'/>"
+            f"<stop offset='0.55' stop-color='{base}'/>"
+            f"<stop offset='1' stop-color='{fonce}'/></radialGradient>")
     corps = []
-    for x, y, rot, coul in jetons:
+    for x, y, rot, nom in jetons:
+        i = noms.index(nom)
+        _clair, _base, _fonce, spots = tons[nom]
         corps.append(
-            f"<g transform='rotate({rot} {x} {y})' opacity='0.13'>"
-            f"<circle cx='{x}' cy='{y}' r='46' fill='{coul}'/>"
-            f"<circle cx='{x}' cy='{y}' r='46' fill='none' stroke='#f4f0e6'"
-            f" stroke-opacity='0.5' stroke-width='8' stroke-dasharray='12 12'/>"
-            f"<circle cx='{x}' cy='{y}' r='30' fill='#000' fill-opacity='0.3'/>"
-            f"<circle cx='{x}' cy='{y}' r='30' fill='none' stroke='#f4f0e6'"
-            f" stroke-opacity='0.35' stroke-width='2'/>"
+            f"<g transform='rotate({rot} {x} {y})' opacity='0.45'>"
+            f"<ellipse cx='{x + 4}' cy='{y + 7}' rx='47' ry='45' fill='#000'"
+            f" opacity='0.5' filter='url(#fl)'/>"
+            f"<circle cx='{x}' cy='{y}' r='46' fill='url(#g{i})'/>"
+            f"<circle cx='{x}' cy='{y}' r='41.5' fill='none' stroke='{spots}'"
+            f" stroke-opacity='0.85' stroke-width='9' stroke-dasharray='19 24.4'/>"
+            f"<circle cx='{x}' cy='{y}' r='30' fill='#000' fill-opacity='0.15'/>"
+            f"<circle cx='{x}' cy='{y}' r='30' fill='none' stroke='{spots}'"
+            f" stroke-opacity='0.5' stroke-width='2.5'/>"
+            f"<ellipse cx='{x - 14}' cy='{y - 18}' rx='18' ry='9' fill='#fff'"
+            f" opacity='0.16' transform='rotate(-30 {x - 14} {y - 18})'/>"
             "</g>")
     return ("<svg xmlns='http://www.w3.org/2000/svg' width='480' height='480'"
-            " viewBox='0 0 480 480'>" + "".join(corps) + "</svg>")
-
+            " viewBox='0 0 480 480'><defs>" + "".join(defs) + "</defs>"
+            + "".join(corps) + "</svg>")
 HEAD = """
 <!doctype html>
 <html lang="fr"><meta charset="utf-8">
@@ -116,10 +138,10 @@ HEAD = """
  body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;
    padding:24px 14px 56px;color:#e8ecf1;
    background:url("data:image/svg+xml,__FOND_JETONS__") repeat fixed,
-   radial-gradient(1100px 640px at 50% -8%,#1c3a27 0%,#122519 45%,#0a120c 100%) fixed}
+   radial-gradient(1100px 640px at 50% -8%,#161b17 0%,#0c0e0d 45%,#050505 100%) fixed}
  h1{font-size:1.5em;color:#f2d98a;margin:16px 0 12px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
  h2{margin-top:34px;font-size:1.12em;color:#dfe7f2}
- table{width:100%;border-collapse:separate;border-spacing:0;background:rgba(15,22,17,.85);
+ table{width:100%;border-collapse:separate;border-spacing:0;background:rgba(12,15,13,.88);
    border:1px solid rgba(255,255,255,.09);border-radius:12px;overflow:hidden;margin:10px 0 16px;
    box-shadow:0 6px 18px rgba(0,0,0,.35)}
  th{font-size:.72em;text-transform:uppercase;letter-spacing:.08em;color:#9fb3a8;
@@ -128,11 +150,11 @@ HEAD = """
  tr:last-child td{border-bottom:0}
  tr:hover td{background:rgba(255,255,255,.04)}
  .podium td:first-child{font-weight:700;color:#f2d98a}
- form{margin:22px 0;padding:16px 18px;background:rgba(15,22,17,.85);border:1px solid rgba(255,255,255,.09);
+ form{margin:22px 0;padding:16px 18px;background:rgba(12,15,13,.88);border:1px solid rgba(255,255,255,.09);
    border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
  label{display:block;margin-top:10px;font-size:.92em;color:#c6d2c9}
  input,select,textarea,button{padding:9px 10px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px}
- input,select,textarea{background:#1b2620;color:#eef2ee;border:1px solid #33413a;font-family:inherit}
+ input,select,textarea{background:#141a16;color:#eef2ee;border:1px solid #2b352e;font-family:inherit}
  textarea{font-family:inherit;min-height:70px}
  input:focus,select:focus,textarea:focus{outline:none;border-color:#f2d98a;box-shadow:0 0 0 3px rgba(242,217,138,.14)}
  input::placeholder,textarea::placeholder{color:#7d8a80}
