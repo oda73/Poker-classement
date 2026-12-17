@@ -87,71 +87,78 @@ HEAD = """
 <!doctype html>
 <html lang="fr"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>{{ titre }}</title>
 <style>
- body{font-family:sans-serif;max-width:520px;margin:20px auto;padding:0 10px}
- table{width:100%;border-collapse:collapse}
- td,th{padding:8px;border-bottom:1px solid #ddd;text-align:left}
- .podium td:first-child{font-weight:bold}
- form{margin:24px 0;padding:12px;background:#f5f5f5;border-radius:8px}
- label{display:block;margin-top:8px}
- input,select,textarea,button{padding:8px;margin:4px 0;width:100%;box-sizing:border-box}
+ body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;
+   padding:24px 14px 56px;color:#ece7df;
+   background:linear-gradient(rgba(5,3,1,.84),rgba(5,3,1,.9)),
+   url("/static/fond.png") center/cover fixed no-repeat #0a0705}
+ h1{font-size:1.5em;color:#ffa63d;margin:16px 0 12px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+ h2{margin-top:34px;font-size:1.12em;color:#dfe7f2}
+ table{width:100%;border-collapse:separate;border-spacing:0;background:rgba(16,10,5,.97);
+   border:1px solid rgba(255,255,255,.09);border-radius:12px;overflow:hidden;margin:10px 0 16px;
+   box-shadow:0 6px 18px rgba(0,0,0,.35)}
+ th{font-size:.72em;text-transform:uppercase;letter-spacing:.08em;color:#c9a97f;
+   background:rgba(255,166,61,.08);padding:10px;text-align:left}
+ td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.06)}
+ tr:last-child td{border-bottom:0}
+ tr:hover td{background:rgba(255,166,61,.05)}
+ .podium td:first-child{font-weight:700;color:#ffa63d}
+ form{margin:22px 0;padding:16px 18px;background:rgba(16,10,5,.97);border:1px solid rgba(255,255,255,.09);
+   border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+ label{display:block;margin-top:10px;font-size:.92em;color:#d8c9b4}
+ input,select,textarea,button{padding:9px 10px;margin:4px 0;width:100%;box-sizing:border-box;border-radius:8px}
+ input,select,textarea{background:#191009;color:#f3ede4;border:1px solid #3f2d18;font-family:inherit}
  textarea{font-family:inherit;min-height:70px}
- button{background:#2c7be5;color:#fff;border:0;border-radius:6px;cursor:pointer}
- h2{margin-top:32px;font-size:1.1em}
- .nav{margin:0 0 16px;display:flex;flex-wrap:wrap;gap:6px 14px}
- .nav a{text-decoration:none;color:#2c7be5;font-weight:bold}
- .info{color:#555;font-size:.92em;margin:6px 0}
- .gains{background:#fff8e1;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em}
+ input:focus,select,textarea:focus{outline:none;border-color:#ffa63d;box-shadow:0 0 0 3px rgba(255,166,61,.16)}
+ input::placeholder,textarea::placeholder{color:#8a7a64}
+ button{background:linear-gradient(180deg,#e8862a,#c46411);color:#fff;border:0;cursor:pointer;
+   font-weight:600;letter-spacing:.02em;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+ button:hover{filter:brightness(1.12)}
+ button:active{transform:translateY(1px)}
+ .nav{margin:0 0 18px;display:flex;flex-wrap:wrap;gap:8px}
+ .nav a{text-decoration:none;color:#ffa63d;font-weight:600;font-size:.92em;background:rgba(0,0,0,.4);
+   border:1px solid rgba(255,166,61,.35);padding:7px 14px;border-radius:999px}
+ .nav a:hover{background:rgba(255,166,61,.14)}
+ .info{color:#bfae97;font-size:.92em;margin:6px 0}
+ .gains{background:rgba(255,166,61,.10);border:1px solid rgba(255,166,61,.32);border-radius:10px;
+   padding:9px 12px;margin:6px 0;font-size:.95em}
  .gains-ligne{display:flex;gap:6px;margin-top:8px}
  .gains-ligne label{flex:1;margin:0}
- .faits{background:#eef5ff;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em}
- .petit a{color:#2c7be5;font-size:.9em}
- a.bouton{display:block;text-align:center;background:#2c7be5;color:#fff;padding:10px;border-radius:6px;text-decoration:none;font-weight:bold;margin:12px 0}
+ .faits{background:rgba(96,150,255,.10);border:1px solid rgba(96,150,255,.28);border-radius:10px;
+   padding:9px 12px;margin:6px 0;font-size:.95em}
+ .petit a{color:#ffa63d;font-size:.9em}
+ a.bouton{display:block;text-align:center;background:linear-gradient(180deg,#e8862a,#c46411);color:#fff;
+   padding:11px;border-radius:10px;text-decoration:none;font-weight:600;margin:14px 0;
+   box-shadow:0 3px 10px rgba(0,0,0,.35)}
  .ligne{display:flex;gap:6px;align-items:center}
  .ligne select{flex:2}
  .ligne input{flex:1}
  .ligne input.kr{flex:none;width:58px;text-align:center}
- .ligne .suppr{width:44px;flex:none;background:#c0392b}
- .entetes{display:flex;gap:6px;align-items:center;font-weight:bold;font-size:.9em;margin:2px 0 4px}
+ .ligne .suppr{width:44px;flex:none;background:linear-gradient(180deg,#c74b42,#a33229);box-shadow:none}
+ .entetes{display:flex;gap:6px;align-items:center;font-weight:600;font-size:.78em;text-transform:uppercase;
+   letter-spacing:.06em;color:#c9a97f;margin:4px 0}
  .entetes .h-j{flex:2}
  .entetes .h-p{flex:1}
  .entetes .h-kr{flex:none;width:58px;text-align:center}
  .entetes .h-x{flex:none;width:44px}
- button.secondaire{background:#6c757d}
- fieldset{border:1px solid #ccc;border-radius:8px;margin:12px 0;padding:8px 10px}
- legend{font-weight:bold;padding:0 6px}
- .erreur{color:#c0392b;background:#fdecea;border-radius:8px;padding:8px 10px;margin:6px 0;font-weight:bold}
- form.mini{display:flex;gap:6px;align-items:center;margin:0;padding:0;background:none;border-radius:0}
+ button.secondaire{background:linear-gradient(180deg,#6b5b47,#4d4132);box-shadow:none}
+ fieldset{border:1px solid rgba(255,255,255,.15);border-radius:10px;margin:14px 0;padding:10px 12px}
+ legend{font-weight:600;padding:0 6px;color:#ffa63d}
+ .erreur{color:#ffb4ab;background:rgba(199,75,66,.16);border:1px solid rgba(199,75,66,.45);
+   border-radius:10px;padding:9px 12px;margin:6px 0;font-weight:600}
+ form.mini{display:flex;gap:6px;align-items:center;margin:0;padding:0;background:none;border:0;
+   border-radius:0;box-shadow:none}
  .mini input{margin:0;flex:1}
  .mini button{width:auto;margin:0;flex:none}
- button.rouge{background:#c0392b}
+ button.rouge{background:linear-gradient(180deg,#c74b42,#a33229);box-shadow:none}
  td.act{width:1%;white-space:nowrap}
- td.zero{color:#999}
- :root{color-scheme:light dark}
- @media (prefers-color-scheme: dark){
-  body{background:#121212;color:#e8e8e8}
-  form,form.mini{color:inherit}
-  form{background:#1e1e1e}
-  form.mini{background:none}
-  td,th{border-bottom-color:#333}
-  input,select,textarea{background:#2a2a2a;color:#eee;border:1px solid #444}
-  input::placeholder,textarea::placeholder{color:#888}
-  .info{color:#aaa}
-  .gains{background:#3a3220}
-  .faits{background:#1f2a3a}
-  fieldset{border-color:#444}
-  .entetes{color:#999}
-  .erreur{background:#3a1f1c;color:#ff8a80}
-  .nav a,.petit a,.info a{color:#6ea8ff}
-  a.bouton{color:#fff}
-  td.zero{color:#666}
- }
+ td.zero{color:#7d6f5c}
+ :root{color-scheme:dark}
 </style>
 {{ nav|safe }}
 """
-
 def page(titre, corps, **ctx):
     """Assemble l'en-tête commun et le corps de la page (autoescape Jinja actif)."""
     return render_template_string(HEAD + corps, titre=titre, nav=NAV, **ctx)
