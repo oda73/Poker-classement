@@ -24,6 +24,10 @@ def db():
 def _colonnes(c, table):
     return {row["name"] for row in c.execute(f"PRAGMA table_info({table})")}
 
+# Méthode de hachage imposée : le défaut de Werkzeug récent (scrypt) n'existe pas
+# dans le hashlib du Python 3.8 du Synology.
+_HACHAGE = "pbkdf2:sha256"
+
 def init_db():
     with closing(db()) as c, c:
         c.executescript("""
@@ -69,9 +73,9 @@ def init_db():
         c.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('secret_key', ?)",
                   (secrets.token_hex(32),))
         c.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('mdp_visiteur', ?)",
-                  (generate_password_hash("visiteur"),))
+                  (generate_password_hash("visiteur", method=_HACHAGE),))
         c.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('mdp_admin', ?)",
-                  (generate_password_hash("admin"),))
+                  (generate_password_hash("admin", method=_HACHAGE),))
 
 # Créée au chargement du module (et pas seulement dans __main__),
 # pour que ça marche aussi avec gunicorn / flask run.
@@ -81,13 +85,15 @@ init_db()
 
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 
-@app.before_request
-def _charger_cle_session():
-    """Charge la clé de signature des cookies depuis la base (une seule fois)."""
-    if app.secret_key is None:
-        with closing(db()) as c:
-            row = c.execute("SELECT valeur FROM parametres WHERE cle='secret_key'").fetchone()
-        app.secret_key = row[0]
+def charger_cle_session():
+    """(Re)charge la clé de signature des cookies depuis la base."""
+    with closing(db()) as c:
+        row = c.execute("SELECT valeur FROM parametres WHERE cle='secret_key'").fetchone()
+    app.secret_key = row[0]
+
+# Flask ouvre la session AVANT les before_request : la clé doit être chargée
+# dès le démarrage, pas à la première requête.
+charger_cle_session()
 
 def _param(cle):
     with closing(db()) as c:
@@ -768,7 +774,7 @@ def parametres_mdp():
         else:
             with closing(db()) as c, c:
                 c.execute("UPDATE parametres SET valeur=? WHERE cle=?",
-                          (generate_password_hash(mdp), prefixe))
+                          (generate_password_hash(mdp, method=_HACHAGE), prefixe))
             ok = "Mot de passe admin modifié." if prefixe == "mdp_admin" \
                 else "Mot de passe visiteur modifié."
     return page("Mots de passe", FORM_MDP, erreur=erreur, ok=ok)
