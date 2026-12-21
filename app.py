@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
 """Classement de poker - version bac à sable (Flask + SQLite)."""
 import re
+import secrets
 import sqlite3
 from collections import defaultdict
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
+from functools import wraps
 
-from flask import Flask, request, redirect, render_template_string, abort
+from flask import Flask, request, redirect, render_template_string, abort, session
+from werkzeug.security import check_password_hash, generate_password_hash
 
 DB = "poker.db"
 app = Flask(__name__)
@@ -56,10 +59,52 @@ def init_db():
             c.execute("ALTER TABLE resultats ADD COLUMN gain INTEGER")
         # Migration douce : créer une fiche soirée pour chaque date déjà saisie
         c.execute("INSERT OR IGNORE INTO soirees (jour) SELECT DISTINCT jour FROM resultats")
+        # Comptes d'accès : clé de session + mots de passe hachés (visiteur / admin)
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS parametres (
+            cle TEXT PRIMARY KEY,
+            valeur TEXT NOT NULL
+        );
+        """)
+        c.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('secret_key', ?)",
+                  (secrets.token_hex(32),))
+        c.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('mdp_visiteur', ?)",
+                  (generate_password_hash("visiteur"),))
+        c.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('mdp_admin', ?)",
+                  (generate_password_hash("admin"),))
 
 # Créée au chargement du module (et pas seulement dans __main__),
 # pour que ça marche aussi avec gunicorn / flask run.
 init_db()
+
+# ---------- Accès : visiteur (lecture) / admin (écriture) ----------
+
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+
+@app.before_request
+def _charger_cle_session():
+    """Charge la clé de signature des cookies depuis la base (une seule fois)."""
+    if app.secret_key is None:
+        with closing(db()) as c:
+            row = c.execute("SELECT valeur FROM parametres WHERE cle='secret_key'").fetchone()
+        app.secret_key = row[0]
+
+def _param(cle):
+    with closing(db()) as c:
+        row = c.execute("SELECT valeur FROM parametres WHERE cle=?", (cle,)).fetchone()
+    return row[0]
+
+def role_courant():
+    return session.get("role") or ""
+
+def admin_requis(f):
+    """Réserve une route aux admins ; les autres sont renvoyés vers la connexion."""
+    @wraps(f)
+    def g(*args, **kwargs):
+        if role_courant() != "admin":
+            return redirect("/connexion?erreur=droits")
+        return f(*args, **kwargs)
+    return g
 
 # ---------- Points effectifs ----------
 
@@ -155,12 +200,31 @@ HEAD = """
  button.rouge{background:linear-gradient(180deg,#c74b42,#a33229);box-shadow:none}
  td.act{width:1%;white-space:nowrap}
  td.zero{color:#7d6f5c}
+ .compte{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:0 2px 12px}
+ .compte a{color:#c9a97f;font-size:.85em;text-decoration:none}
+ .compte a:hover{color:#ffa63d}
+ .badge{font-size:.78em;font-weight:600;padding:4px 10px;border-radius:999px}
+ .b-admin{background:rgba(255,166,61,.16);color:#ffa63d;border:1px solid rgba(255,166,61,.4)}
+ .b-vis{background:rgba(96,150,255,.12);color:#9dc0ff;border:1px solid rgba(96,150,255,.35)}
  :root{color-scheme:dark}
 </style>
+<div class="compte">
+{% if role == 'admin' %}
+  <span class="badge b-admin">&#x1F6E1; Admin</span>
+  <a href="/parametres">&#x2699; Mots de passe</a>
+  <a href="/deconnexion">Se déconnecter</a>
+{% elif role == 'visiteur' %}
+  <span class="badge b-vis">&#x1F441; Visiteur</span>
+  <a href="/deconnexion">Se déconnecter</a>
+{% else %}
+  <a href="/connexion">&#x1F512; Connexion</a>
+{% endif %}
+</div>
 {{ nav|safe }}
 """
 def page(titre, corps, **ctx):
     """Assemble l'en-tête commun et le corps de la page (autoescape Jinja actif)."""
+    ctx.setdefault("role", session.get("role") or "")
     return render_template_string(HEAD + corps, titre=titre, nav=NAV, **ctx)
 
 # ---------- Page : classement général ----------
@@ -250,7 +314,7 @@ SOIREES = """
     </select>
   </label>
 </form>
-<a class="bouton" href="/soiree">&#x2795; Ajouter une soirée</a>
+{% if admin %}<a class="bouton" href="/soiree">&#x2795; Ajouter une soirée</a>{% endif %}
 {% for s in soirees %}
   <h2>Soirée du {{ s['jour'] }}</h2>
   {% if s['lieu'] or s['nb_joueurs'] %}
@@ -280,7 +344,7 @@ SOIREES = """
   {% else %}
   <p class="info">Aucun résultat enregistré pour cette soirée.</p>
   {% endif %}
-  <p class="petit"><a href="/soiree/{{ s['jour'] }}/modifier">&#x270F; Modifier cette soirée</a></p>
+  {% if admin %}<p class="petit"><a href="/soiree/{{ s['jour'] }}/modifier">&#x270F; Modifier cette soirée</a></p>{% endif %}
 {% else %}
   <p>Aucune soirée enregistrée pour l'instant.</p>
 {% endfor %}
@@ -312,7 +376,7 @@ def liste_soirees():
             lignes.append((i + 1, r["nom"], pts, r["kills"], r["recaves"], r["gain"]))
         soirees.append(dict(f, lignes=lignes))
     return page("Classement Poker - Soirées", SOIREES, soirees=soirees,
-                saisons=saisons, saison=saison)
+                saisons=saisons, saison=saison, admin=role_courant() == "admin")
 
 # ---------- Outils de validation ----------
 
@@ -600,14 +664,17 @@ def _page_soiree(jour=None):
     return rendu(f, rows)
 
 @app.route("/soiree", methods=["GET", "POST"])
+@admin_requis
 def nouvelle_soiree():
     return _page_soiree()
 
 @app.route("/soiree/<jour>/modifier", methods=["GET", "POST"])
+@admin_requis
 def modifier_soiree(jour):
     return _page_soiree(jour)
 
 @app.route("/soiree/<jour>/supprimer", methods=["POST"])
+@admin_requis
 def supprimer_soiree(jour):
     """Supprime une soirée saisie par erreur : fiche et résultats."""
     with closing(db()) as c, c:
@@ -622,32 +689,124 @@ def ancien_menu_resultat():
     # L'ancienne page a été fusionnée dans le formulaire de soirée
     return redirect("/soirees")
 
+# ---------- Pages : connexion, déconnexion, mots de passe ----------
+
+FORM_CONNEXION = """
+<h1>&#x1F512; Connexion</h1>
+{% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
+<form method="post" action="/connexion">
+  <label>Mot de passe <input type="password" name="mdp" required autofocus></label>
+  <button type="submit">Se connecter</button>
+</form>
+<p class="info">Le mot de passe visiteur permet de consulter le classement et les soirées.
+   Le mot de passe admin permet en plus d'ajouter et de modifier soirées et joueurs.</p>
+"""
+
+MESSAGES_CONNEXION = {
+    "droits": "Connexion en admin requise pour cette action.",
+    "mdp": "Mot de passe incorrect.",
+}
+
+@app.route("/connexion", methods=["GET", "POST"])
+def connexion():
+    if request.method == "POST":
+        mdp = request.form.get("mdp", "")
+        if check_password_hash(_param("mdp_admin"), mdp):
+            session["role"] = "admin"
+        elif check_password_hash(_param("mdp_visiteur"), mdp):
+            session["role"] = "visiteur"
+        else:
+            return redirect("/connexion?erreur=mdp")
+        session.permanent = True
+        return redirect("/")
+    erreur = MESSAGES_CONNEXION.get(request.args.get("erreur", ""))
+    return page("Connexion", FORM_CONNEXION, erreur=erreur)
+
+@app.route("/deconnexion")
+def deconnexion():
+    session.clear()
+    return redirect("/")
+
+FORM_MDP = """
+<h1>&#x2699; Mots de passe</h1>
+{% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
+{% if ok %}<p class="gains">{{ ok }}</p>{% endif %}
+<form method="post" action="/parametres">
+  <label>Nouveau mot de passe admin
+    <input type="password" name="mdp_admin" required minlength="4"></label>
+  <label>Répéter
+    <input type="password" name="mdp_admin2" required></label>
+  <button type="submit" name="action" value="admin">Changer le mot de passe admin</button>
+</form>
+<form method="post" action="/parametres">
+  <label>Nouveau mot de passe visiteur
+    <input type="password" name="mdp_visiteur" required minlength="4"></label>
+  <label>Répéter
+    <input type="password" name="mdp_visiteur2" required></label>
+  <button type="submit" name="action" value="visiteur" class="secondaire">Changer le mot de passe visiteur</button>
+</form>
+<p class="info">Le mot de passe admin donne tous les droits ; le mot de passe visiteur
+   donne un accès en lecture seule. Minimum 4 caractères.</p>
+"""
+
+MESSAGES_MDP = {
+    "court": "Le mot de passe doit faire au moins 4 caractères.",
+    "different": "Les deux saisies ne concordent pas.",
+}
+
+@app.route("/parametres", methods=["GET", "POST"])
+@admin_requis
+def parametres_mdp():
+    erreur = ok = None
+    if request.method == "POST":
+        prefixe = "mdp_admin" if request.form.get("action") == "admin" else "mdp_visiteur"
+        mdp = request.form.get(prefixe, "")
+        if len(mdp) < 4:
+            erreur = MESSAGES_MDP["court"]
+        elif mdp != request.form.get(prefixe + "2", ""):
+            erreur = MESSAGES_MDP["different"]
+        else:
+            with closing(db()) as c, c:
+                c.execute("UPDATE parametres SET valeur=? WHERE cle=?",
+                          (generate_password_hash(mdp), prefixe))
+            ok = "Mot de passe admin modifié." if prefixe == "mdp_admin" \
+                else "Mot de passe visiteur modifié."
+    return page("Mots de passe", FORM_MDP, erreur=erreur, ok=ok)
+
 # ---------- Page : joueurs (ajouter / renommer / supprimer) ----------
 
 FORM_JOUEUR = """
 <h1>&#x1F464; Joueurs</h1>
 {% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
+{% if admin %}
 <form method="post" action="/joueur">
   <label>Nouveau joueur <input name="nom" required placeholder="Prénom ou pseudo"></label>
   <button type="submit">Ajouter</button>
 </form>
+{% else %}
+<p class="info">Connectez-vous en admin pour ajouter, renommer ou supprimer des joueurs.</p>
+{% endif %}
 
 <h2>Joueurs existants ({{ joueurs|length }})</h2>
 <table>
 {% for j in joueurs %}
 <tr>
   <td>
+    {% if admin %}
     <form class="mini" method="post" action="/joueur/{{ j['id'] }}/renommer">
       <input name="nom" value="{{ j['nom'] }}" required>
       <button type="submit">Renommer</button>
     </form>
+    {% else %}{{ j['nom'] }}{% endif %}
   </td>
+  {% if admin %}
   <td class="act">
     <form class="mini" method="post" action="/joueur/{{ j['id'] }}/supprimer"
           onsubmit="return confirm('Supprimer ce joueur ?')">
       <button type="submit" class="rouge" title="Supprimer ce joueur">&#x1F5D1;</button>
     </form>
   </td>
+  {% endif %}
 </tr>
 {% else %}
 <tr><td>Aucun joueur pour l'instant</td></tr>
@@ -671,6 +830,8 @@ def _nom_deja_pris(c, nom, sauf_id=None):
 @app.route("/joueur", methods=["GET", "POST"])
 def ajouter_joueur():
     if request.method == "POST":
+        if role_courant() != "admin":
+            return redirect("/connexion?erreur=droits")
         nom = request.form.get("nom", "").strip()
         if not nom:
             return redirect("/joueur?erreur=vide")
@@ -682,9 +843,11 @@ def ajouter_joueur():
     with closing(db()) as c:
         joueurs = c.execute("SELECT id, nom FROM joueurs ORDER BY nom COLLATE NOCASE").fetchall()
     erreur = MESSAGES_JOUEUR.get(request.args.get("erreur", ""))
-    return page("Joueurs", FORM_JOUEUR, joueurs=joueurs, erreur=erreur)
+    return page("Joueurs", FORM_JOUEUR, joueurs=joueurs, erreur=erreur,
+                admin=role_courant() == "admin")
 
 @app.route("/joueur/<int:jid>/renommer", methods=["POST"])
+@admin_requis
 def renommer_joueur(jid):
     nom = request.form.get("nom", "").strip()
     if not nom:
@@ -696,6 +859,7 @@ def renommer_joueur(jid):
     return redirect("/joueur")
 
 @app.route("/joueur/<int:jid>/supprimer", methods=["POST"])
+@admin_requis
 def supprimer_joueur(jid):
     with closing(db()) as c, c:
         nb = c.execute("SELECT COUNT(*) FROM resultats WHERE joueur_id=?", (jid,)).fetchone()[0]
