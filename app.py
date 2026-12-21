@@ -101,6 +101,24 @@ def _init_db():
         if "mdp_admin" in manquants:
             c.execute("INSERT INTO parametres (cle, valeur) VALUES ('mdp_admin', ?)",
                       (generate_password_hash("admin", method=_HACHAGE),))
+        # Comptes nominatifs (login + mot de passe + rôle). Au premier passage,
+        # on reprend les mots de passe visiteur/admin déjà définis.
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS comptes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nom TEXT UNIQUE NOT NULL,
+            mdp TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'visiteur'
+        );
+        """)
+        if c.execute("SELECT 1 FROM comptes LIMIT 1").fetchone() is None:
+            def _hash_existant(cle, defaut):
+                row = c.execute("SELECT valeur FROM parametres WHERE cle=?", (cle,)).fetchone()
+                return row[0] if row else generate_password_hash(defaut, method=_HACHAGE)
+            c.execute("INSERT INTO comptes (nom, mdp, role) VALUES ('admin', ?, 'admin')",
+                      (_hash_existant("mdp_admin", "admin"),))
+            c.execute("INSERT INTO comptes (nom, mdp, role) VALUES ('visiteur', ?, 'visiteur')",
+                      (_hash_existant("mdp_visiteur", "visiteur"),))
 
 # Créée au chargement du module (et pas seulement dans __main__),
 # pour que ça marche aussi avec gunicorn / flask run.
@@ -241,11 +259,11 @@ HEAD = """
 </style>
 <div class="compte">
 {% if role == 'admin' %}
-  <span class="badge b-admin">&#x1F6E1; Admin</span>
-  <a href="/parametres">&#x2699; Mots de passe</a>
+  <span class="badge b-admin">&#x1F6E1; Admin{% if nom %} &middot; {{ nom }}{% endif %}</span>
+  <a href="/parametres">&#x2699; Comptes</a>
   <a href="/deconnexion">Se déconnecter</a>
 {% elif role == 'visiteur' %}
-  <span class="badge b-vis">&#x1F441; Visiteur</span>
+  <span class="badge b-vis">&#x1F441; Visiteur{% if nom %} &middot; {{ nom }}{% endif %}</span>
   <a href="/deconnexion">Se déconnecter</a>
 {% else %}
   <a href="/connexion">&#x1F512; Connexion</a>
@@ -256,6 +274,7 @@ HEAD = """
 def page(titre, corps, **ctx):
     """Assemble l'en-tête commun et le corps de la page (autoescape Jinja actif)."""
     ctx.setdefault("role", session.get("role") or "")
+    ctx.setdefault("nom", session.get("nom") or "")
     return render_template_string(HEAD + corps, titre=titre, nav=NAV, **ctx)
 
 # ---------- Page : classement général ----------
@@ -726,30 +745,33 @@ FORM_CONNEXION = """
 <h1>&#x1F512; Connexion</h1>
 {% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
 <form method="post" action="/connexion">
-  <label>Mot de passe <input type="password" name="mdp" required autofocus></label>
+  <label>Utilisateur <input name="utilisateur" required autofocus autocomplete="username"></label>
+  <label>Mot de passe <input type="password" name="mdp" required autocomplete="current-password"></label>
   <button type="submit">Se connecter</button>
 </form>
-<p class="info">Le mot de passe visiteur permet de consulter le classement et les soirées.
-   Le mot de passe admin permet en plus d'ajouter et de modifier soirées et joueurs.</p>
+<p class="info">Un compte visiteur permet de consulter le classement et les soirées.
+   Un compte admin permet en plus d'ajouter et de modifier soirées et joueurs.</p>
 """
 
 MESSAGES_CONNEXION = {
-    "droits": "Connexion en admin requise pour cette action.",
-    "mdp": "Mot de passe incorrect.",
+    "droits": "Connexion avec un compte admin requise pour cette action.",
+    "mdp": "Utilisateur ou mot de passe incorrect.",
 }
 
 @app.route("/connexion", methods=["GET", "POST"])
 def connexion():
     if request.method == "POST":
+        nom = request.form.get("utilisateur", "").strip()
         mdp = request.form.get("mdp", "")
-        if check_password_hash(_param("mdp_admin"), mdp):
-            session["role"] = "admin"
-        elif check_password_hash(_param("mdp_visiteur"), mdp):
-            session["role"] = "visiteur"
-        else:
-            return redirect("/connexion?erreur=mdp")
-        session.permanent = True
-        return redirect("/")
+        with closing(db()) as c:
+            ct = c.execute("SELECT nom, mdp, role FROM comptes WHERE nom = ? COLLATE NOCASE",
+                           (nom,)).fetchone()
+        if ct and check_password_hash(ct["mdp"], mdp):
+            session["role"] = ct["role"]
+            session["nom"] = ct["nom"]
+            session.permanent = True
+            return redirect("/")
+        return redirect("/connexion?erreur=mdp")
     erreur = MESSAGES_CONNEXION.get(request.args.get("erreur", ""))
     return page("Connexion", FORM_CONNEXION, erreur=erreur)
 
@@ -758,31 +780,70 @@ def deconnexion():
     session.clear()
     return redirect("/")
 
-FORM_MDP = """
-<h1>&#x2699; Mots de passe</h1>
+FORM_COMPTES = """
+<h1>&#x2699; Comptes</h1>
 {% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
 {% if ok %}<p class="gains">{{ ok }}</p>{% endif %}
+
 <form method="post" action="/parametres">
-  <label>Nouveau mot de passe admin
-    <input type="password" name="mdp_admin" required minlength="4"></label>
-  <label>Répéter
-    <input type="password" name="mdp_admin2" required></label>
-  <button type="submit" name="action" value="admin">Changer le mot de passe admin</button>
+  <label>Nouveau compte <input name="nom" required placeholder="Prénom ou pseudo"></label>
+  <label>Mot de passe <input type="password" name="mdp" required minlength="4"></label>
+  <label>Rôle
+    <select name="role">
+      <option value="visiteur">Visiteur (lecture seule)</option>
+      <option value="admin">Admin (lecture + écriture)</option>
+    </select>
+  </label>
+  <button type="submit" name="action" value="ajouter">Ajouter le compte</button>
 </form>
-<form method="post" action="/parametres">
-  <label>Nouveau mot de passe visiteur
-    <input type="password" name="mdp_visiteur" required minlength="4"></label>
-  <label>Répéter
-    <input type="password" name="mdp_visiteur2" required></label>
-  <button type="submit" name="action" value="visiteur" class="secondaire">Changer le mot de passe visiteur</button>
-</form>
-<p class="info">Le mot de passe admin donne tous les droits ; le mot de passe visiteur
-   donne un accès en lecture seule. Minimum 4 caractères.</p>
+
+<h2>Comptes existants ({{ comptes|length }})</h2>
+<table>
+{% for ct in comptes %}
+<tr>
+  <td>{{ ct['nom'] }}
+      <span class="badge {{ 'b-admin' if ct['role'] == 'admin' else 'b-vis' }}">{{ ct['role'] }}</span></td>
+  <td class="act">
+    <form class="mini" method="post" action="/parametres">
+      <input type="hidden" name="action" value="mdp">
+      <input type="hidden" name="cid" value="{{ ct['id'] }}">
+      <input type="password" name="mdp" placeholder="Nouveau mdp" required minlength="4">
+      <button type="submit" class="secondaire" title="Changer le mot de passe">&#x1F511;</button>
+    </form>
+  </td>
+  <td class="act">
+    <form class="mini" method="post" action="/parametres">
+      <input type="hidden" name="action" value="role">
+      <input type="hidden" name="cid" value="{{ ct['id'] }}">
+      <button type="submit" class="secondaire"
+              title="{{ 'Rétrograder en visiteur' if ct['role'] == 'admin' else 'Promouvoir en admin' }}">
+        {{ 'Repasser visiteur' if ct['role'] == 'admin' else 'Promouvoir admin' }}
+      </button>
+    </form>
+  </td>
+  <td class="act">
+    <form class="mini" method="post" action="/parametres"
+          onsubmit="return confirm('Supprimer le compte {{ ct['nom'] }} ?')">
+      <input type="hidden" name="action" value="supprimer">
+      <input type="hidden" name="cid" value="{{ ct['id'] }}">
+      <button type="submit" class="rouge" title="Supprimer ce compte">&#x1F5D1;</button>
+    </form>
+  </td>
+</tr>
+{% else %}
+<tr><td>Aucun compte pour l'instant</td></tr>
+{% endfor %}
+</table>
+<p class="info">Visiteur = consultation seule ; admin = gestion des soirées et des joueurs.
+   Il faut toujours garder au moins un compte admin. Minimum 4 caractères pour les mots de passe.</p>
 """
 
-MESSAGES_MDP = {
+MESSAGES_COMPTES = {
+    "vide": "Le nom et le mot de passe ne peuvent pas être vides.",
     "court": "Le mot de passe doit faire au moins 4 caractères.",
-    "different": "Les deux saisies ne concordent pas.",
+    "doublon": "Un compte porte déjà ce nom.",
+    "inconnu": "Compte introuvable.",
+    "dernier_admin": "Impossible : il faut garder au moins un compte admin.",
 }
 
 @app.route("/parametres", methods=["GET", "POST"])
@@ -790,19 +851,56 @@ MESSAGES_MDP = {
 def parametres_mdp():
     erreur = ok = None
     if request.method == "POST":
-        prefixe = "mdp_admin" if request.form.get("action") == "admin" else "mdp_visiteur"
-        mdp = request.form.get(prefixe, "")
-        if len(mdp) < 4:
-            erreur = MESSAGES_MDP["court"]
-        elif mdp != request.form.get(prefixe + "2", ""):
-            erreur = MESSAGES_MDP["different"]
-        else:
-            with closing(db()) as c, c:
-                c.execute("UPDATE parametres SET valeur=? WHERE cle=?",
-                          (generate_password_hash(mdp, method=_HACHAGE), prefixe))
-            ok = "Mot de passe admin modifié." if prefixe == "mdp_admin" \
-                else "Mot de passe visiteur modifié."
-    return page("Mots de passe", FORM_MDP, erreur=erreur, ok=ok)
+        action = request.form.get("action", "")
+        with closing(db()) as c, c:
+            nb_admins = c.execute("SELECT COUNT(*) FROM comptes WHERE role='admin'").fetchone()[0]
+            if action == "ajouter":
+                nom = request.form.get("nom", "").strip()
+                mdp = request.form.get("mdp", "")
+                role = request.form.get("role", "visiteur")
+                if role not in ("visiteur", "admin"):
+                    role = "visiteur"
+                if not nom or not mdp:
+                    erreur = MESSAGES_COMPTES["vide"]
+                elif len(mdp) < 4:
+                    erreur = MESSAGES_COMPTES["court"]
+                elif c.execute("SELECT 1 FROM comptes WHERE nom = ? COLLATE NOCASE", (nom,)).fetchone():
+                    erreur = MESSAGES_COMPTES["doublon"]
+                else:
+                    c.execute("INSERT INTO comptes (nom, mdp, role) VALUES (?, ?, ?)",
+                              (nom, generate_password_hash(mdp, method=_HACHAGE), role))
+                    ok = f"Compte « {nom} » créé ({role})."
+            else:
+                cid = request.form.get("cid", "")
+                ct = c.execute("SELECT * FROM comptes WHERE id=?", (cid,)).fetchone() \
+                    if cid.isdigit() else None
+                if ct is None:
+                    erreur = MESSAGES_COMPTES["inconnu"]
+                elif action == "mdp":
+                    mdp = request.form.get("mdp", "")
+                    if len(mdp) < 4:
+                        erreur = MESSAGES_COMPTES["court"]
+                    else:
+                        c.execute("UPDATE comptes SET mdp=? WHERE id=?",
+                                  (generate_password_hash(mdp, method=_HACHAGE), ct["id"]))
+                        ok = f"Mot de passe de « {ct['nom']} » modifié."
+                elif action == "role":
+                    if ct["role"] == "admin" and nb_admins <= 1:
+                        erreur = MESSAGES_COMPTES["dernier_admin"]
+                    else:
+                        nouveau = "visiteur" if ct["role"] == "admin" else "admin"
+                        c.execute("UPDATE comptes SET role=? WHERE id=?", (nouveau, ct["id"]))
+                        ok = f"« {ct['nom']} » est maintenant {nouveau}."
+                elif action == "supprimer":
+                    if ct["role"] == "admin" and nb_admins <= 1:
+                        erreur = MESSAGES_COMPTES["dernier_admin"]
+                    else:
+                        c.execute("DELETE FROM comptes WHERE id=?", (ct["id"],))
+                        ok = f"Compte « {ct['nom']} » supprimé."
+    with closing(db()) as c:
+        comptes = c.execute("SELECT * FROM comptes ORDER BY (role = 'admin') DESC,"
+                            " nom COLLATE NOCASE").fetchall()
+    return page("Comptes", FORM_COMPTES, comptes=comptes, erreur=erreur, ok=ok)
 
 # ---------- Page : joueurs (ajouter / renommer / supprimer) ----------
 
