@@ -3,6 +3,7 @@
 import re
 import secrets
 import sqlite3
+import time
 from collections import defaultdict
 from contextlib import closing
 from datetime import date, timedelta
@@ -17,7 +18,8 @@ app = Flask(__name__)
 # ---------- Base de données ----------
 
 def db():
-    conn = sqlite3.connect(DB)
+    # timeout : attend jusqu'à 30 s un verrou détenu par l'autre worker gunicorn
+    conn = sqlite3.connect(DB, timeout=30)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -29,6 +31,18 @@ def _colonnes(c, table):
 _HACHAGE = "pbkdf2:sha256"
 
 def init_db():
+    """Crée les tables et migre doucement. Retente si la base est verrouillée
+    (les 2 workers gunicorn peuvent démarrer simultanément)."""
+    for tentative in range(3):
+        try:
+            _init_db()
+            return
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e) or tentative == 2:
+                raise
+            time.sleep(2)
+
+def _init_db():
     with closing(db()) as c, c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS joueurs (
@@ -62,20 +76,31 @@ def init_db():
         if "gain" not in cols:
             c.execute("ALTER TABLE resultats ADD COLUMN gain INTEGER")
         # Migration douce : créer une fiche soirée pour chaque date déjà saisie
-        c.execute("INSERT OR IGNORE INTO soirees (jour) SELECT DISTINCT jour FROM resultats")
+        # (écriture évitée si rien à ajouter : les 2 workers bootent ensemble)
+        manquants = c.execute("SELECT DISTINCT jour FROM resultats "
+                              "WHERE jour NOT IN (SELECT jour FROM soirees)").fetchall()
+        if manquants:
+            c.executemany("INSERT OR IGNORE INTO soirees (jour) VALUES (?)",
+                          [(m[0],) for m in manquants])
         # Comptes d'accès : clé de session + mots de passe hachés (visiteur / admin)
+        # (insérés seulement s'ils n'existent pas encore)
         c.executescript("""
         CREATE TABLE IF NOT EXISTS parametres (
             cle TEXT PRIMARY KEY,
             valeur TEXT NOT NULL
         );
         """)
-        c.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('secret_key', ?)",
-                  (secrets.token_hex(32),))
-        c.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('mdp_visiteur', ?)",
-                  (generate_password_hash("visiteur", method=_HACHAGE),))
-        c.execute("INSERT OR IGNORE INTO parametres (cle, valeur) VALUES ('mdp_admin', ?)",
-                  (generate_password_hash("admin", method=_HACHAGE),))
+        manquants = {cle for cle, in c.execute("SELECT cle FROM parametres")} ^ \
+                    {"secret_key", "mdp_visiteur", "mdp_admin"}
+        if "secret_key" in manquants:
+            c.execute("INSERT INTO parametres (cle, valeur) VALUES ('secret_key', ?)",
+                      (secrets.token_hex(32),))
+        if "mdp_visiteur" in manquants:
+            c.execute("INSERT INTO parametres (cle, valeur) VALUES ('mdp_visiteur', ?)",
+                      (generate_password_hash("visiteur", method=_HACHAGE),))
+        if "mdp_admin" in manquants:
+            c.execute("INSERT INTO parametres (cle, valeur) VALUES ('mdp_admin', ?)",
+                      (generate_password_hash("admin", method=_HACHAGE),))
 
 # Créée au chargement du module (et pas seulement dans __main__),
 # pour que ça marche aussi avec gunicorn / flask run.
