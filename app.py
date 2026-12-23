@@ -313,6 +313,9 @@ def saison_de(jour):
     y, m = int(jour[:4]), int(jour[5:7])
     return f"{y - 1}-{y}" if m < 9 else f"{y}-{y + 1}"
 
+def saison_courante():
+    return saison_de(date.today().isoformat())
+
 @app.route("/")
 def classement():
     with closing(db()) as c:
@@ -321,8 +324,8 @@ def classement():
             FROM resultats r JOIN joueurs j ON j.id = r.joueur_id
         """).fetchall()
 
-    saisons = sorted({saison_de(r["jour"]) for r in rows}, reverse=True)
-    saison = request.args.get("saison", "")
+    saisons = sorted({saison_de(r["jour"]) for r in rows} | {saison_courante()}, reverse=True)
+    saison = request.args.get("saison", saison_courante())
     if saison in saisons:
         rows = [r for r in rows if saison_de(r["jour"]) == saison]
     else:
@@ -409,8 +412,8 @@ def liste_soirees():
             FROM resultats r JOIN joueurs j ON j.id = r.joueur_id
             ORDER BY {points_effectifs_sql()} DESC, r.jour DESC, r.id
         """).fetchall()
-    saisons = sorted({saison_de(f["jour"]) for f in fiches}, reverse=True)
-    saison = request.args.get("saison", "")
+    saisons = sorted({saison_de(f["jour"]) for f in fiches} | {saison_courante()}, reverse=True)
+    saison = request.args.get("saison", saison_courante())
     if saison in saisons:
         fiches = [f for f in fiches if saison_de(f["jour"]) == saison]
     else:
