@@ -588,6 +588,7 @@ TIMER = """
 .t-options label{display:flex;align-items:center;gap:6px;margin:0}
 .t-options input{width:auto;margin:0}
 .t-options button{width:auto}
+.t-options select{width:auto;margin:0}
 </style>
 <h1>&#x23F1; Timer des blinds</h1>
 <p class="info" id="t-niveau"></p>
@@ -602,6 +603,7 @@ TIMER = """
 </div>
 <div class="t-options">
   <label><input type="checkbox" id="t-son" checked> Son aux changements</label>
+  <label>Son <select id="t-son-choisi"></select></label>
   <button type="button" id="t-son-test" class="secondaire">&#x1F50A; Tester</button>
   <button type="button" id="t-full" class="secondaire">&#x26F6; Plein écran</button>
 </div>

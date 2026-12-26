@@ -5,6 +5,7 @@
   var CLE = 'poker-timer-etat';
   var ctx = null;
   var sonActif = localStorage.getItem('poker-timer-son') !== '0';
+  var sonChoisi = localStorage.getItem('poker-timer-son-choisi') || 'bips';
   var PAGE_TIMER = !!document.getElementById('t-temps');
   var TAB_ID;
   try {
@@ -75,22 +76,28 @@
     if (ctx && ctx.state === 'suspended') ctx.resume();
     return ctx;
   }
-  function bip(freq, retard, dureeSon) {
+  function bip(freq, retard, dureeSon, type) {
     var c = audio();
     if (!c) return;
     var o = c.createOscillator(), g = c.createGain();
     o.connect(g); g.connect(c.destination);
-    o.type = 'square'; o.frequency.value = freq;
+    o.type = type || 'square'; o.frequency.value = freq;
     var t = c.currentTime + retard;
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dureeSon);
     o.start(t); o.stop(t + dureeSon + 0.05);
   }
+  var SONS = {
+    bips: { label: 'Bips', jouer: function () { bip(880, 0, 0.15); bip(880, 0.25, 0.15); } },
+    cloche: { label: 'Cloche', jouer: function () { bip(1046, 0, 1.2, 'sine'); bip(2093, 0, 0.8, 'sine'); } },
+    gong: { label: 'Gong', jouer: function () { bip(110, 0, 2, 'sine'); bip(165, 0, 1.5, 'sine'); } },
+    alerte: { label: 'Alerte', jouer: function () { bip(1320, 0, 0.08); bip(1320, 0.12, 0.08); bip(1320, 0.24, 0.08); } },
+    melodie: { label: 'Mélodie', jouer: function () { bip(523, 0, 0.18, 'sine'); bip(659, 0.2, 0.18, 'sine'); bip(784, 0.4, 0.3, 'sine'); } },
+  };
   function son() {
     if (!sonActif) return;
-    bip(880, 0, 0.15);
-    bip(880, 0.25, 0.15);
+    (SONS[sonChoisi] || SONS.bips).jouer();
   }
   function text(id, value) {
     var el = document.getElementById(id);
@@ -188,7 +195,21 @@
       localStorage.setItem('poker-timer-son', sonActif ? '1' : '0');
     });
   }
-  lier('t-son-test', function () { bip(880, 0, 0.15); bip(880, 0.25, 0.15); });
+  var selectSon = document.getElementById('t-son-choisi');
+  if (selectSon) {
+    Object.keys(SONS).forEach(function (cle) {
+      var opt = document.createElement('option');
+      opt.value = cle;
+      opt.textContent = SONS[cle].label;
+      selectSon.appendChild(opt);
+    });
+    selectSon.value = SONS[sonChoisi] ? sonChoisi : 'bips';
+    selectSon.addEventListener('change', function () {
+      sonChoisi = selectSon.value;
+      localStorage.setItem('poker-timer-son-choisi', sonChoisi);
+    });
+  }
+  lier('t-son-test', function () { audio(); (SONS[sonChoisi] || SONS.bips).jouer(); });
   lier('t-full', function () {
     if (document.fullscreenElement) { document.exitFullscreen(); }
     else if (document.documentElement.requestFullscreen) {
