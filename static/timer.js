@@ -5,6 +5,19 @@
   var CLE = 'poker-timer-etat';
   var ctx = null;
   var sonActif = localStorage.getItem('poker-timer-son') !== '0';
+  var PAGE_TIMER = !!document.getElementById('t-temps');
+  var TAB_ID;
+  try {
+    TAB_ID = sessionStorage.getItem('poker-timer-tab');
+    if (!TAB_ID) {
+      TAB_ID = Math.random().toString(36).slice(2);
+      sessionStorage.setItem('poker-timer-tab', TAB_ID);
+    }
+  } catch (err) {
+    TAB_ID = Math.random().toString(36).slice(2);
+  }
+  var CLE_CHEF = 'poker-timer-chef';
+  var estChef = false;
 
   function duree(e) { return e.duree * 60; }
   function nbBlinds() {
@@ -36,6 +49,21 @@
   function resteCourant(etat) {
     if (!etat.marche) return etat.reste;
     return Math.max(0, Math.round((etat.fin - Date.now()) / 1000));
+  }
+  function lireChef() {
+    try { return JSON.parse(localStorage.getItem(CLE_CHEF)); } catch (err) { return null; }
+  }
+  function evaluerChef() {
+    var chef = lireChef();
+    var frais = chef && (Date.now() - chef.ts < 70000);
+    if (!frais || chef.id === TAB_ID || (PAGE_TIMER && chef.page !== 'timer')) {
+      estChef = true;
+      localStorage.setItem(CLE_CHEF, JSON.stringify({
+        id: TAB_ID, page: PAGE_TIMER ? 'timer' : 'autre', ts: Date.now(),
+      }));
+    } else {
+      estChef = false;
+    }
   }
   function audio() {
     if (!ctx) {
@@ -91,18 +119,28 @@
       : (resteCourant(etat) <= 0 && etat.i === ETAPES.length - 1 ? '↺ Recommencer' : '▶ Démarrer'));
   }
   function tick() {
+    if (!estChef) evaluerChef();
     var etat = charger();
-    if (etat.marche && resteCourant(etat) <= 0) {
-      if (etat.i < ETAPES.length - 1) {
-        etat.i++;
-        etat.reste = duree(ETAPES[etat.i]);
-        etat.fin = Date.now() + etat.reste * 1000;
+    if (estChef) {
+      var chef = lireChef();
+      if (chef && chef.id === TAB_ID) {
+        chef.ts = Date.now();
+        localStorage.setItem(CLE_CHEF, JSON.stringify(chef));
       } else {
-        etat.marche = false;
-        etat.reste = 0;
+        estChef = false;
       }
-      sauver(etat);
-      son();
+      if (estChef && etat.marche && resteCourant(etat) <= 0) {
+        if (etat.i < ETAPES.length - 1) {
+          etat.i++;
+          etat.reste = duree(ETAPES[etat.i]);
+          etat.fin = Date.now() + etat.reste * 1000;
+        } else {
+          etat.marche = false;
+          etat.reste = 0;
+        }
+        sauver(etat);
+        son();
+      }
     }
     afficher(etat);
   }
@@ -167,6 +205,16 @@
   document.addEventListener('pointerdown', deverrouillerAudio);
   document.addEventListener('keydown', deverrouillerAudio);
 
+  evaluerChef();
+  window.addEventListener('pagehide', function () {
+    if (estChef) {
+      estChef = false;
+      localStorage.removeItem(CLE_CHEF);
+    }
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) evaluerChef();
+  });
   afficher(charger());
   setInterval(tick, 250);
 })();
