@@ -553,7 +553,9 @@ FORM_SOIREE = """
     <p class="info">Saisissez le rang final de chaque joueur (1 = vainqueur).
        Points = (nb de joueurs &minus; rang) &times; 2, bonus : 1<sup>er</sup> +5,
        2<sup>e</sup> +3, 3<sup>e</sup> +1.
-       K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune).</p>
+       K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune).
+       Une ligne sans rang est ignorée : vous pouvez enregistrer la soirée puis
+       compléter les rangs plus tard via &laquo; Modifier &raquo;.</p>
     {% if not joueurs %}
     <p class="info">Aucun joueur pour l'instant : ajoutez-les d'abord via <a href="/joueur">« &#x1F464; Joueurs »</a>.</p>
     {% endif %}
@@ -569,7 +571,7 @@ FORM_SOIREE = """
     </div>
     <button type="button" id="ajout-ligne" class="secondaire">&#x2795; Ajouter un joueur</button>
     <p class="info">Le nombre de joueurs est déduit des lignes saisies ; le classement de la soirée
-       est établi d'après points + kills &minus; recaves ; les lignes vides sont ignorées.</p>
+       est établi d'après points + kills &minus; recaves ; les lignes vides ou sans rang sont ignorées.</p>
   </fieldset>
 
   <button type="submit">{% if modif %}Enregistrer{% else %}Créer la soirée{% endif %}</button>
@@ -666,7 +668,8 @@ def _page_soiree(jour=None):
 
     if request.method == "POST":
         f = request.form.to_dict()
-        rows = _lire_resultats(request.form)
+        saisies = _lire_resultats(request.form)
+        rows = [l for l in saisies if l[1]]
         erreur = None
         jour_saisi = jour
         if not modif:
@@ -674,6 +677,11 @@ def _page_soiree(jour=None):
                 jour_saisi = date.fromisoformat(f.get("jour", "")).isoformat()
             except ValueError:
                 erreur = "Date invalide."
+        if not erreur:
+            for _, rg, k, r in saisies:
+                if not rg and (k != "0" or r != "0"):
+                    erreur = "Le rang est requis lorsque des kills ou recaves sont saisis."
+                    break
         if not erreur:
             erreur = _erreur_resultats(rows, ids_valides)
         gains = None
@@ -685,7 +693,7 @@ def _page_soiree(jour=None):
                     erreur = (f"Une soirée existe déjà le {jour_saisi} : "
                               "ouvrez-la depuis « Soirées » pour la modifier.")
         if erreur:
-            return rendu(f, rows, erreur, 400)
+            return rendu(f, saisies, erreur, 400)
 
         with closing(db()) as c, c:   # une seule transaction : tout ou rien
             c.execute("INSERT OR IGNORE INTO soirees (jour) VALUES (?)", (jour_saisi,))
