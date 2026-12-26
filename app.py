@@ -280,11 +280,14 @@ HEAD = """
 {% endif %}
 </div>
 {{ nav|safe }}
+<script>window.POKER_ETAPES = {{ timer_etapes|tojson }};</script>
+<script defer src="/static/timer.js"></script>
 """
 def page(titre, corps, **ctx):
     """Assemble l'en-tête commun et le corps de la page (autoescape Jinja actif)."""
     ctx.setdefault("role", session.get("role") or "")
     ctx.setdefault("nom", session.get("nom") or "")
+    ctx.setdefault("timer_etapes", _timer_etapes())
     return render_template_string(HEAD + corps, titre=titre, nav=NAV, **ctx)
 
 # ---------- Page : classement général ----------
@@ -603,175 +606,11 @@ TIMER = """
   <button type="button" id="t-full" class="secondaire">&#x26F6; Plein écran</button>
 </div>
 {% if admin %}<a class="bouton" href="/timer/reglages">&#x2699; Réglages du timer</a>{% endif %}
-<script>
-(function () {
-  var ETAPES = {{ etapes|tojson }};
-  var CLE = 'poker-timer-etat';
-  var etat = null;
-  var sonActif = localStorage.getItem('poker-timer-son') !== '0';
-  var ctx = null;
-
-  function duree(e) { return e.duree * 60; }
-  function nbBlinds() {
-    return ETAPES.filter(function (e) { return e.type === 'blind'; }).length;
-  }
-  function numeroBlind(i) {
-    var n = 0;
-    for (var k = 0; k <= i; k++) { if (ETAPES[k].type === 'blind') n++; }
-    return n;
-  }
-  function fmt(secondes) {
-    var m = Math.floor(secondes / 60), s = secondes % 60;
-    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-  }
-  function sauver() {
-    localStorage.setItem(CLE, JSON.stringify({ etapes: ETAPES, etat: etat }));
-  }
-  function charger() {
-    try {
-      var s = JSON.parse(localStorage.getItem(CLE));
-      if (s && s.etat && JSON.stringify(s.etapes) === JSON.stringify(ETAPES)) {
-        etat = s.etat;
-        return;
-      }
-    } catch (err) {}
-    etat = { i: 0, reste: duree(ETAPES[0]), marche: false, fin: 0 };
-  }
-  function resteCourant() {
-    if (!etat.marche) return etat.reste;
-    return Math.max(0, Math.round((etat.fin - Date.now()) / 1000));
-  }
-  function audio() {
-    if (!ctx) {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        try { ctx = new AC(); } catch (err) { ctx = null; }
-      }
-    }
-    if (ctx && ctx.state === 'suspended') ctx.resume();
-    return ctx;
-  }
-  function bip(freq, retard, dureeSon) {
-    var c = audio();
-    if (!c) return;
-    var o = c.createOscillator(), g = c.createGain();
-    o.connect(g); g.connect(c.destination);
-    o.type = 'square'; o.frequency.value = freq;
-    var t = c.currentTime + retard;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dureeSon);
-    o.start(t); o.stop(t + dureeSon + 0.05);
-  }
-  function son() {
-    if (!sonActif) return;
-    bip(880, 0, 0.15);
-    bip(880, 0.25, 0.15);
-  }
-  function afficher() {
-    var e = ETAPES[etat.i];
-    var reste = resteCourant();
-    document.getElementById('t-temps').textContent = fmt(reste);
-    if (e.type === 'blind') {
-      document.getElementById('t-niveau').textContent =
-        'Niveau ' + numeroBlind(etat.i) + ' sur ' + nbBlinds();
-      document.getElementById('t-blinds').textContent = e.sb + ' / ' + e.bb;
-    } else {
-      document.getElementById('t-niveau').textContent = 'Pause';
-      document.getElementById('t-blinds').textContent = '⏸';
-    }
-    var suivant = ETAPES[etat.i + 1];
-    if (suivant) {
-      document.getElementById('t-suivant').textContent = 'Suivant : ' +
-        (suivant.type === 'blind' ? suivant.sb + ' / ' + suivant.bb : 'Pause') +
-        ' · ' + suivant.duree + ' min';
-    } else {
-      document.getElementById('t-suivant').textContent = 'Dernière étape';
-    }
-    document.getElementById('t-play').textContent = etat.marche ? '⏸ Pause'
-      : (reste <= 0 && etat.i === ETAPES.length - 1 ? '↺ Recommencer' : '▶ Démarrer');
-  }
-  function aller(i) {
-    etat.i = Math.max(0, Math.min(ETAPES.length - 1, i));
-    etat.reste = duree(ETAPES[etat.i]);
-    etat.fin = Date.now() + etat.reste * 1000;
-    son(); sauver(); afficher();
-  }
-  function tick() {
-    if (!etat.marche) return;
-    if (resteCourant() <= 0) {
-      if (etat.i < ETAPES.length - 1) {
-        son();
-        etat.i++;
-        etat.reste = duree(ETAPES[etat.i]);
-        etat.fin = Date.now() + etat.reste * 1000;
-        sauver(); afficher();
-      } else {
-        son();
-        etat.marche = false;
-        etat.reste = 0;
-        sauver(); afficher();
-      }
-    } else {
-      afficher();
-    }
-  }
-  document.getElementById('t-play').addEventListener('click', function () {
-    audio();
-    if (etat.marche) {
-      etat.reste = resteCourant();
-      etat.marche = false;
-    } else {
-      if (etat.reste <= 0) {
-        etat.i = 0;
-        etat.reste = duree(ETAPES[0]);
-      }
-      etat.marche = true;
-      etat.fin = Date.now() + etat.reste * 1000;
-    }
-    sauver(); afficher();
-  });
-  document.getElementById('t-prev').addEventListener('click', function () { aller(etat.i - 1); });
-  document.getElementById('t-next').addEventListener('click', function () { aller(etat.i + 1); });
-  document.getElementById('t-reset').addEventListener('click', function () {
-    etat = { i: 0, reste: duree(ETAPES[0]), marche: false, fin: 0 };
-    sauver(); afficher();
-  });
-  var caseSon = document.getElementById('t-son');
-  caseSon.checked = sonActif;
-  caseSon.addEventListener('change', function () {
-    sonActif = caseSon.checked;
-    localStorage.setItem('poker-timer-son', sonActif ? '1' : '0');
-  });
-  document.getElementById('t-son-test').addEventListener('click', function () {
-    bip(880, 0, 0.15); bip(880, 0.25, 0.15);
-  });
-  document.getElementById('t-full').addEventListener('click', function () {
-    if (document.fullscreenElement) { document.exitFullscreen(); }
-    else if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen();
-    }
-  });
-  function deverrouillerAudio() {
-    audio();
-    if (ctx && ctx.state === 'running') {
-      document.removeEventListener('pointerdown', deverrouillerAudio);
-      document.removeEventListener('keydown', deverrouillerAudio);
-    }
-  }
-  document.addEventListener('pointerdown', deverrouillerAudio);
-  document.addEventListener('keydown', deverrouillerAudio);
-  charger();
-  afficher();
-  setInterval(tick, 250);
-})();
-</script>
 """
 
 @app.route("/timer")
 def timer():
-    return page("Classement Poker - Timer", TIMER, etapes=_timer_etapes(),
-                admin=role_courant() == "admin")
+    return page("Classement Poker - Timer", TIMER, admin=role_courant() == "admin")
 
 @app.route("/timer/reglages", methods=["GET", "POST"])
 @admin_requis
