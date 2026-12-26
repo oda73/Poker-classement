@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Classement de poker - version bac à sable (Flask + SQLite)."""
+import json
 import re
 import secrets
 import sqlite3
@@ -182,6 +183,7 @@ def detail_kills_recaves(points, kills, recaves):
 NAV = ('<div class="nav">'
        '<a href="/">&#x1F3C6; Classement</a>'
        '<a href="/soirees">&#x1F4C5; Soirées</a>'
+       '<a href="/timer">&#x23F1; Timer</a>'
        '<a href="/joueur">&#x1F464; Joueurs</a>'
        '</div>')
 
@@ -438,6 +440,342 @@ def liste_soirees():
         soirees.append(dict(f, lignes=lignes))
     return page("Classement Poker - Soirées", SOIREES, soirees=soirees,
                 saisons=saisons, saison=saison, admin=role_courant() == "admin")
+
+# ---------- Page : timer des blinds ----------
+
+DEFAUT_TIMER = [
+    {"type": "blind", "sb": 10, "bb": 20, "duree": 20},
+    {"type": "blind", "sb": 20, "bb": 40, "duree": 20},
+    {"type": "pause", "duree": 10},
+    {"type": "blind", "sb": 40, "bb": 80, "duree": 20},
+    {"type": "blind", "sb": 80, "bb": 160, "duree": 20},
+]
+
+def _timer_etapes():
+    with closing(db()) as c:
+        row = c.execute("SELECT valeur FROM parametres WHERE cle='timer_etapes'").fetchone()
+    if row:
+        try:
+            etapes = json.loads(row["valeur"])
+            if isinstance(etapes, list) and etapes:
+                return etapes
+        except ValueError:
+            pass
+    return DEFAUT_TIMER
+
+def _etapes_du_form(form):
+    claves = ("type", "sb", "bb", "duree")
+    listes = [form.getlist(k) for k in claves]
+    if len({len(l) for l in listes}) != 1:
+        return None
+    return [dict(zip(claves, vals)) for vals in zip(*listes)]
+
+def _valider_etapes(rows):
+    if rows is None:
+        return None, "Requête invalide."
+    if not 1 <= len(rows) <= 100:
+        return None, "Le nombre d'étapes doit être entre 1 et 100."
+    etapes = []
+    for e in rows:
+        d = e["duree"].strip()
+        if not re.fullmatch(r"[0-9]+", d) or not 1 <= int(d) <= 240:
+            return None, "La durée de chaque étape doit être un entier entre 1 et 240 minutes."
+        if e["type"] == "blind":
+            sb, bb = e["sb"].strip(), e["bb"].strip()
+            if not re.fullmatch(r"[0-9]+", sb) or not re.fullmatch(r"[0-9]+", bb):
+                return None, "Les blinds doivent être des nombres entiers positifs."
+            if int(bb) < int(sb):
+                return None, "La grosse blind doit être supérieure ou égale à la petite blind."
+            etapes.append({"type": "blind", "sb": int(sb), "bb": int(bb), "duree": int(d)})
+        elif e["type"] == "pause":
+            etapes.append({"type": "pause", "duree": int(d)})
+        else:
+            return None, "Type d'étape inconnu."
+    if not any(e["type"] == "blind" for e in etapes):
+        return None, "Ajoutez au moins un niveau de blind."
+    return etapes, None
+
+REGLAGES_TIMER = """
+{% macro ligne(e) %}
+<div class="ligne">
+  <input type="hidden" name="type" value="{{ e.type }}">
+  <span class="t-label">{{ 'Niveau' if e.type == 'blind' else 'Pause' }}</span>
+  {% if e.type == 'blind' %}
+  <input type="number" step="1" min="0" name="sb" value="{{ e.sb }}" title="Petite blind">
+  <input type="number" step="1" min="0" name="bb" value="{{ e.bb }}" title="Grosse blind">
+  {% else %}
+  <input type="hidden" name="sb" value="">
+  <input type="hidden" name="bb" value="">
+  {% endif %}
+  <input type="number" step="1" min="1" name="duree" value="{{ e.duree }}" title="Durée en minutes">
+  <button type="button" class="suppr" title="Retirer cette étape">&#x2715;</button>
+</div>
+{% endmacro %}
+<style>
+.ligne .t-label{flex:2;font-weight:600;color:#d8c9b4}
+</style>
+<h1>&#x2699; Réglages du timer</h1>
+<form method="post" action="/timer/reglages">
+  {% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
+  <p class="info">Niveaux de blind (petite / grosse blind) et pauses, dans l'ordre du tournoi.
+     La durée de chaque étape est en minutes.</p>
+  <div class="entetes">
+    <span class="h-j">Étape</span>
+    <span class="h-p">SB</span>
+    <span class="h-p">BB</span>
+    <span class="h-p">Min</span>
+    <span class="h-x"></span>
+  </div>
+  <div id="lignes">
+    {% for e in etapes %}{{ ligne(e) }}{% endfor %}
+  </div>
+  <button type="button" id="add-blind" class="secondaire">&#xFF0B; Ajouter un niveau</button>
+  <button type="button" id="add-pause" class="secondaire">&#x23F8; Ajouter une pause</button>
+  <button type="submit">Enregistrer</button>
+</form>
+<template id="modele-blind">
+  <div class="ligne">
+    <input type="hidden" name="type" value="blind">
+    <span class="t-label">Niveau</span>
+    <input type="number" step="1" min="0" name="sb" value="20" title="Petite blind">
+    <input type="number" step="1" min="0" name="bb" value="40" title="Grosse blind">
+    <input type="number" step="1" min="1" name="duree" value="20" title="Durée en minutes">
+    <button type="button" class="suppr" title="Retirer cette étape">&#x2715;</button>
+  </div>
+</template>
+<template id="modele-pause">
+  <div class="ligne">
+    <input type="hidden" name="type" value="pause">
+    <span class="t-label">Pause</span>
+    <input type="hidden" name="sb" value="">
+    <input type="hidden" name="bb" value="">
+    <input type="number" step="1" min="1" name="duree" value="10" title="Durée en minutes">
+    <button type="button" class="suppr" title="Retirer cette étape">&#x2715;</button>
+  </div>
+</template>
+<script>
+(function () {
+  var conteneur = document.getElementById('lignes');
+  document.getElementById('add-blind').addEventListener('click', function () {
+    conteneur.appendChild(document.getElementById('modele-blind').content.cloneNode(true));
+  });
+  document.getElementById('add-pause').addEventListener('click', function () {
+    conteneur.appendChild(document.getElementById('modele-pause').content.cloneNode(true));
+  });
+  conteneur.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('suppr')) return;
+    var l = e.target.closest('.ligne');
+    if (conteneur.children.length > 1) l.remove();
+  });
+})();
+</script>
+<p class="petit"><a href="/timer">&#x2190; Retour au timer</a></p>
+"""
+
+TIMER = """
+<style>
+#t-temps{font-size:4em;font-weight:700;color:#ffa63d;text-align:center;margin:12px 0;
+  font-variant-numeric:tabular-nums;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+#t-blinds{font-size:2em;font-weight:700;text-align:center;color:#f3ede4}
+#t-niveau,#t-suivant{text-align:center}
+.t-controles{display:flex;gap:8px;justify-content:center;margin:16px 0;flex-wrap:wrap}
+.t-controles button{width:auto;min-width:64px;padding:12px 16px;font-size:1.1em}
+#t-play{min-width:150px}
+.t-options{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.t-options label{display:flex;align-items:center;gap:6px;margin:0}
+.t-options input{width:auto;margin:0}
+.t-options button{width:auto}
+</style>
+<h1>&#x23F1; Timer des blinds</h1>
+<p class="info" id="t-niveau"></p>
+<div id="t-temps">--:--</div>
+<div id="t-blinds"></div>
+<p class="info" id="t-suivant"></p>
+<div class="t-controles">
+  <button type="button" id="t-prev" title="Étape précédente">&#x23EE;</button>
+  <button type="button" id="t-play">&#x25B6; Démarrer</button>
+  <button type="button" id="t-next" title="Étape suivante">&#x23ED;</button>
+  <button type="button" id="t-reset" class="secondaire" title="Revenir au début">&#x21BA;</button>
+</div>
+<div class="t-options">
+  <label><input type="checkbox" id="t-son" checked> Son aux changements</label>
+  <button type="button" id="t-son-test" class="secondaire">&#x1F50A; Tester</button>
+  <button type="button" id="t-full" class="secondaire">&#x26F6; Plein écran</button>
+</div>
+{% if admin %}<a class="bouton" href="/timer/reglages">&#x2699; Réglages du timer</a>{% endif %}
+<script>
+(function () {
+  var ETAPES = {{ etapes|tojson }};
+  var CLE = 'poker-timer-etat';
+  var etat = null;
+  var sonActif = localStorage.getItem('poker-timer-son') !== '0';
+  var ctx = null;
+
+  function duree(e) { return e.duree * 60; }
+  function nbBlinds() {
+    return ETAPES.filter(function (e) { return e.type === 'blind'; }).length;
+  }
+  function numeroBlind(i) {
+    var n = 0;
+    for (var k = 0; k <= i; k++) { if (ETAPES[k].type === 'blind') n++; }
+    return n;
+  }
+  function fmt(secondes) {
+    var m = Math.floor(secondes / 60), s = secondes % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function sauver() {
+    localStorage.setItem(CLE, JSON.stringify({ etapes: ETAPES, etat: etat }));
+  }
+  function charger() {
+    try {
+      var s = JSON.parse(localStorage.getItem(CLE));
+      if (s && s.etat && JSON.stringify(s.etapes) === JSON.stringify(ETAPES)) {
+        etat = s.etat;
+        return;
+      }
+    } catch (err) {}
+    etat = { i: 0, reste: duree(ETAPES[0]), marche: false, fin: 0 };
+  }
+  function resteCourant() {
+    if (!etat.marche) return etat.reste;
+    return Math.max(0, Math.round((etat.fin - Date.now()) / 1000));
+  }
+  function audio() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) ctx = new AC();
+    }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function bip(freq, retard, dureeSon) {
+    var c = audio();
+    if (!c) return;
+    var o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination);
+    o.type = 'square'; o.frequency.value = freq;
+    var t = c.currentTime + retard;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dureeSon);
+    o.start(t); o.stop(t + dureeSon + 0.05);
+  }
+  function son() {
+    if (!sonActif) return;
+    bip(880, 0, 0.15);
+    bip(880, 0.25, 0.15);
+  }
+  function afficher() {
+    var e = ETAPES[etat.i];
+    var reste = resteCourant();
+    document.getElementById('t-temps').textContent = fmt(reste);
+    if (e.type === 'blind') {
+      document.getElementById('t-niveau').textContent =
+        'Niveau ' + numeroBlind(etat.i) + ' sur ' + nbBlinds();
+      document.getElementById('t-blinds').textContent = e.sb + ' / ' + e.bb;
+    } else {
+      document.getElementById('t-niveau').textContent = 'Pause';
+      document.getElementById('t-blinds').textContent = '⏸';
+    }
+    var suivant = ETAPES[etat.i + 1];
+    if (suivant) {
+      document.getElementById('t-suivant').textContent = 'Suivant : ' +
+        (suivant.type === 'blind' ? suivant.sb + ' / ' + suivant.bb : 'Pause') +
+        ' · ' + suivant.duree + ' min';
+    } else {
+      document.getElementById('t-suivant').textContent = 'Dernière étape';
+    }
+    document.getElementById('t-play').textContent = etat.marche ? '⏸ Pause'
+      : (reste <= 0 && etat.i === ETAPES.length - 1 ? '↺ Recommencer' : '▶ Démarrer');
+  }
+  function aller(i) {
+    etat.i = Math.max(0, Math.min(ETAPES.length - 1, i));
+    etat.reste = duree(ETAPES[etat.i]);
+    etat.fin = Date.now() + etat.reste * 1000;
+    son(); sauver(); afficher();
+  }
+  function tick() {
+    if (!etat.marche) return;
+    if (resteCourant() <= 0) {
+      if (etat.i < ETAPES.length - 1) {
+        son();
+        etat.i++;
+        etat.reste = duree(ETAPES[etat.i]);
+        etat.fin = Date.now() + etat.reste * 1000;
+        sauver(); afficher();
+      } else {
+        son();
+        etat.marche = false;
+        etat.reste = 0;
+        sauver(); afficher();
+      }
+    } else {
+      afficher();
+    }
+  }
+  document.getElementById('t-play').addEventListener('click', function () {
+    audio();
+    if (etat.marche) {
+      etat.reste = resteCourant();
+      etat.marche = false;
+    } else {
+      if (etat.reste <= 0) {
+        etat.i = 0;
+        etat.reste = duree(ETAPES[0]);
+      }
+      etat.marche = true;
+      etat.fin = Date.now() + etat.reste * 1000;
+    }
+    sauver(); afficher();
+  });
+  document.getElementById('t-prev').addEventListener('click', function () { aller(etat.i - 1); });
+  document.getElementById('t-next').addEventListener('click', function () { aller(etat.i + 1); });
+  document.getElementById('t-reset').addEventListener('click', function () {
+    etat = { i: 0, reste: duree(ETAPES[0]), marche: false, fin: 0 };
+    sauver(); afficher();
+  });
+  var caseSon = document.getElementById('t-son');
+  caseSon.checked = sonActif;
+  caseSon.addEventListener('change', function () {
+    sonActif = caseSon.checked;
+    localStorage.setItem('poker-timer-son', sonActif ? '1' : '0');
+  });
+  document.getElementById('t-son-test').addEventListener('click', function () {
+    bip(880, 0, 0.15); bip(880, 0.25, 0.15);
+  });
+  document.getElementById('t-full').addEventListener('click', function () {
+    if (document.fullscreenElement) { document.exitFullscreen(); }
+    else if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen();
+    }
+  });
+  charger();
+  afficher();
+  setInterval(tick, 250);
+})();
+</script>
+"""
+
+@app.route("/timer")
+def timer():
+    return page("Classement Poker - Timer", TIMER, etapes=_timer_etapes(),
+                admin=role_courant() == "admin")
+
+@app.route("/timer/reglages", methods=["GET", "POST"])
+@admin_requis
+def reglages_timer():
+    if request.method == "POST":
+        rows = _etapes_du_form(request.form)
+        etapes, erreur = _valider_etapes(rows)
+        if erreur:
+            return page("Timer - Réglages", REGLAGES_TIMER,
+                        etapes=rows or [], erreur=erreur), 400
+        with closing(db()) as c, c:
+            c.execute("INSERT OR REPLACE INTO parametres (cle, valeur) VALUES ('timer_etapes', ?)",
+                      (json.dumps(etapes),))
+        return redirect("/timer")
+    return page("Timer - Réglages", REGLAGES_TIMER, etapes=_timer_etapes(), erreur=None)
 
 # ---------- Outils de validation ----------
 
