@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Classement de poker - version bac à sable (Flask + SQLite)."""
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -281,6 +282,7 @@ HEAD = """
 </div>
 {{ nav|safe }}
 <script>window.POKER_ETAPES = {{ timer_etapes|tojson }};</script>
+<script>window.POKER_SONS = {{ timer_sons|tojson }};</script>
 <script defer src="/static/timer.js"></script>
 """
 def page(titre, corps, **ctx):
@@ -288,6 +290,7 @@ def page(titre, corps, **ctx):
     ctx.setdefault("role", session.get("role") or "")
     ctx.setdefault("nom", session.get("nom") or "")
     ctx.setdefault("timer_etapes", _timer_etapes())
+    ctx.setdefault("timer_sons", _timer_sons())
     return render_template_string(HEAD + corps, titre=titre, nav=NAV, **ctx)
 
 # ---------- Page : classement général ----------
@@ -465,6 +468,15 @@ def _timer_etapes():
         except ValueError:
             pass
     return DEFAUT_TIMER
+
+EXTENSIONS_SONS = {".mp3", ".wav", ".ogg", ".m4a", ".flac"}
+
+def _timer_sons():
+    dossier = os.path.join(app.root_path, "static", "sons")
+    if not os.path.isdir(dossier):
+        return []
+    return sorted(f for f in os.listdir(dossier)
+                  if os.path.splitext(f)[1].lower() in EXTENSIONS_SONS)
 
 def _etapes_du_form(form):
     claves = ("type", "sb", "bb", "duree")
