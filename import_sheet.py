@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS resultats (
     points INTEGER NOT NULL,
     kills INTEGER NOT NULL DEFAULT 0,
     recaves INTEGER NOT NULL DEFAULT 0,
-    gain INTEGER
+    gain INTEGER,
+    rang INTEGER
 );
 CREATE TABLE IF NOT EXISTS soirees (
     jour TEXT PRIMARY KEY,
@@ -51,6 +52,8 @@ def _migrer(c):
         c.execute("ALTER TABLE resultats ADD COLUMN recaves INTEGER NOT NULL DEFAULT 0")
     if "gain" not in cols:
         c.execute("ALTER TABLE resultats ADD COLUMN gain INTEGER")
+    if "rang" not in cols:
+        c.execute("ALTER TABLE resultats ADD COLUMN rang INTEGER")
 
 def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserver=False):
     with open(chemin_donnees, encoding="utf-8") as f:
@@ -75,6 +78,7 @@ def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserv
         ids = {row[0]: row[1] for row in c.execute("SELECT nom, id FROM joueurs")}
 
         nb = 0
+        jours_importes = []
         for s in donnees["soirees"]:
             if s["jour"] in existants:
                 continue
@@ -88,6 +92,12 @@ def importer(chemin_donnees="donnees/import.json", chemin_db="poker.db", conserv
                           (s["jour"], ids[r["joueur"]], r["points"], r["kills"],
                            r["recaves"], r.get("gain")))
             nb += 1
+            jours_importes.append(s["jour"])
+        for jour in jours_importes:
+            lignes = c.execute("SELECT id FROM resultats WHERE jour=? AND rang IS NULL "
+                               "ORDER BY points + kills - recaves DESC, id", (jour,)).fetchall()
+            for i, ligne in enumerate(lignes, 1):
+                c.execute("UPDATE resultats SET rang=? WHERE id=?", (i, ligne[0]))
     mode = "complété" if conserver else "remplacée"
     print(f"Base {mode} : {nb} soirée(s) importée(s) depuis {chemin_donnees}")
 
