@@ -75,6 +75,14 @@ def _init_db():
         # Migration douce : gain net de chaque joueur (mise et recaves déduites)
         if "gain" not in cols:
             c.execute("ALTER TABLE resultats ADD COLUMN gain INTEGER")
+        if "rang" not in cols:
+            c.execute("ALTER TABLE resultats ADD COLUMN rang INTEGER")
+            anciens = c.execute("SELECT id, jour FROM resultats "
+                                "ORDER BY jour, points + kills - recaves DESC, id").fetchall()
+            positions = {}
+            for a in anciens:
+                positions[a[1]] = positions.get(a[1], 0) + 1
+                c.execute("UPDATE resultats SET rang=? WHERE id=?", (positions[a[1]], a[0]))
         # Migration douce : créer une fiche soirée pour chaque date déjà saisie
         # (écriture évitée si rien à ajouter : les 2 workers bootent ensemble)
         manquants = c.execute("SELECT DISTINCT jour FROM resultats "
@@ -458,7 +466,7 @@ def _lire_gains(form, auto):
 
 def _gain_net(gains, rang, recaves):
     """Gain enregistré au classement : gain de rang − mise de 5 € − 5 € par recave."""
-    brut = gains[rang - 1] if rang <= 3 else 0
+    brut = gains[rang - 1] if rang and rang <= 3 else 0
     return brut - 5 - 5 * recaves
 
 def _lire_resultats(form):
@@ -484,11 +492,12 @@ def _erreur_resultats(rows, ids_valides):
         if int(jid) in vus:
             return "Un joueur ne peut apparaître qu'une seule fois par soirée."
         vus.add(int(jid))
-        if not re.fullmatch(r"[0-9]+", rang) or not 1 <= int(rang) <= n:
-            return f"Le rang de chaque joueur doit être un entier entre 1 et {n}."
-        if int(rang) in rangs:
-            return "Deux joueurs ne peuvent pas avoir le même rang."
-        rangs.add(int(rang))
+        if rang:
+            if not re.fullmatch(r"[0-9]+", rang) or not 1 <= int(rang) <= n:
+                return f"Le rang de chaque joueur doit être un entier entre 1 et {n}."
+            if int(rang) in rangs:
+                return "Deux joueurs ne peuvent pas avoir le même rang."
+            rangs.add(int(rang))
         for kr in (kills, recaves):
             if not re.fullmatch(r"[0-9]+", kr):
                 return "Les kills et recaves doivent être des nombres entiers positifs."
@@ -510,7 +519,7 @@ FORM_SOIREE = """
     <option value="{{ j['id'] }}" {% if j['id']|string == jid %}selected{% endif %}>{{ j['nom'] }}</option>
     {% endfor %}
   </select>
-  <input type="number" step="1" min="1" name="rang" value="{{ rang }}" placeholder="Rang" title="Rang final du joueur (1 = vainqueur)">
+  <input type="number" step="1" min="1" name="rang" value="{{ rang }}" placeholder="Rang" title="Rang final du joueur (1 = vainqueur, facultatif)">
   <input type="number" step="1" min="0" class="kr" name="kills" value="{{ kills }}" placeholder="K" title="Kills (+1 chacun)">
   <input type="number" step="1" min="0" class="kr" name="recaves" value="{{ recaves }}" placeholder="R" title="Recaves (&minus;1 chacune)">
   <button type="button" class="suppr" title="Retirer cette ligne">&#x2715;</button>
@@ -554,8 +563,8 @@ FORM_SOIREE = """
        Points = (nb de joueurs &minus; rang) &times; 2, bonus : 1<sup>er</sup> +5,
        2<sup>e</sup> +3, 3<sup>e</sup> +1.
        K = kills (+1 point chacun) &middot; R = recaves (&minus;1 point chacune).
-       Une ligne sans rang est ignorée : vous pouvez enregistrer la soirée puis
-       compléter les rangs plus tard via &laquo; Modifier &raquo;.</p>
+       Le rang est facultatif : sans rang, le joueur a 0 point de base,
+       mais ses kills et recaves sont enregistrés.</p>
     {% if not joueurs %}
     <p class="info">Aucun joueur pour l'instant : ajoutez-les d'abord via <a href="/joueur">« &#x1F464; Joueurs »</a>.</p>
     {% endif %}
@@ -571,7 +580,7 @@ FORM_SOIREE = """
     </div>
     <button type="button" id="ajout-ligne" class="secondaire">&#x2795; Ajouter un joueur</button>
     <p class="info">Le nombre de joueurs est déduit des lignes saisies ; le classement de la soirée
-       est établi d'après points + kills &minus; recaves ; les lignes vides ou sans rang sont ignorées.</p>
+       est établi d'après points + kills &minus; recaves ; les lignes vides sont ignorées.</p>
   </fieldset>
 
   <button type="submit">{% if modif %}Enregistrer{% else %}Créer la soirée{% endif %}</button>
@@ -650,7 +659,7 @@ def _page_soiree(jour=None):
             existante = c.execute("SELECT * FROM soirees WHERE jour=?", (jour,)).fetchone()
             if existante is None:
                 abort(404, "Soirée inconnue")
-            anciens = c.execute(f"""SELECT joueur_id, points, kills, recaves FROM resultats r
+            anciens = c.execute(f"""SELECT joueur_id, rang, kills, recaves FROM resultats r
                                     WHERE jour=? ORDER BY {points_effectifs_sql()} DESC, id""",
                                 (jour,)).fetchall()
     ids_valides = {j["id"] for j in joueurs}
@@ -668,8 +677,7 @@ def _page_soiree(jour=None):
 
     if request.method == "POST":
         f = request.form.to_dict()
-        saisies = _lire_resultats(request.form)
-        rows = [l for l in saisies if l[1]]
+        rows = _lire_resultats(request.form)
         erreur = None
         jour_saisi = jour
         if not modif:
@@ -677,11 +685,6 @@ def _page_soiree(jour=None):
                 jour_saisi = date.fromisoformat(f.get("jour", "")).isoformat()
             except ValueError:
                 erreur = "Date invalide."
-        if not erreur:
-            for _, rg, k, r in saisies:
-                if not rg and (k != "0" or r != "0"):
-                    erreur = "Le rang est requis lorsque des kills ou recaves sont saisis."
-                    break
         if not erreur:
             erreur = _erreur_resultats(rows, ids_valides)
         gains = None
@@ -693,7 +696,7 @@ def _page_soiree(jour=None):
                     erreur = (f"Une soirée existe déjà le {jour_saisi} : "
                               "ouvrez-la depuis « Soirées » pour la modifier.")
         if erreur:
-            return rendu(f, saisies, erreur, 400)
+            return rendu(f, rows, erreur, 400)
 
         with closing(db()) as c, c:   # une seule transaction : tout ou rien
             c.execute("INSERT OR IGNORE INTO soirees (jour) VALUES (?)", (jour_saisi,))
@@ -705,10 +708,13 @@ def _page_soiree(jour=None):
                        request.form.get("faits", "").strip(),
                        jour_saisi))
             c.execute("DELETE FROM resultats WHERE jour=?", (jour_saisi,))
-            c.executemany("INSERT INTO resultats (jour, joueur_id, points, kills, recaves, gain) "
-                          "VALUES (?,?,?,?,?,?)",
-                          [(jour_saisi, int(j), _points_du_rang(int(rg), len(rows)),
-                            int(k), int(r), _gain_net(gains, int(rg), int(r)))
+            c.executemany("INSERT INTO resultats (jour, joueur_id, points, kills, recaves, gain, rang) "
+                          "VALUES (?,?,?,?,?,?,?)",
+                          [(jour_saisi, int(j),
+                            _points_du_rang(int(rg), len(rows)) if rg else 0,
+                            int(k), int(r),
+                            _gain_net(gains, int(rg) if rg else None, int(r)),
+                            int(rg) if rg else None)
                            for j, rg, k, r in rows])
         return redirect("/soirees")
 
@@ -716,9 +722,8 @@ def _page_soiree(jour=None):
         f = {k: ("" if v is None else v) for k, v in dict(existante).items()}
         if f["nb_joueurs"] == 0:
             f["nb_joueurs"] = ""
-        # anciens est trié par points effectifs décroissants : le rang est la position
-        rows = [(str(a["joueur_id"]), str(i + 1), str(a["kills"]), str(a["recaves"]))
-                for i, a in enumerate(anciens)]
+        rows = [(str(a["joueur_id"]), str(a["rang"] or ""), str(a["kills"]), str(a["recaves"]))
+                for a in anciens]
     else:
         f = {"jour": date.today().isoformat()}
         rows = [("", "", "", "")] * 3
