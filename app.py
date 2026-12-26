@@ -644,7 +644,9 @@ TIMER = """
   function audio() {
     if (!ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) ctx = new AC();
+      if (AC) {
+        try { ctx = new AC(); } catch (err) { ctx = null; }
+      }
     }
     if (ctx && ctx.state === 'suspended') ctx.resume();
     return ctx;
@@ -750,6 +752,15 @@ TIMER = """
       document.documentElement.requestFullscreen();
     }
   });
+  function deverrouillerAudio() {
+    audio();
+    if (ctx && ctx.state === 'running') {
+      document.removeEventListener('pointerdown', deverrouillerAudio);
+      document.removeEventListener('keydown', deverrouillerAudio);
+    }
+  }
+  document.addEventListener('pointerdown', deverrouillerAudio);
+  document.addEventListener('keydown', deverrouillerAudio);
   charger();
   afficher();
   setInterval(tick, 250);
