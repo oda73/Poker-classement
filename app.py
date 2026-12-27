@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """Classement de poker - version bac à sable (Flask + SQLite)."""
+import json
+import os
 import re
 import secrets
 import sqlite3
@@ -182,6 +184,7 @@ def detail_kills_recaves(points, kills, recaves):
 NAV = ('<div class="nav">'
        '<a href="/">&#x1F3C6; Classement</a>'
        '<a href="/soirees">&#x1F4C5; Soirées</a>'
+       '<a href="/timer">&#x23F1; Timer</a>'
        '<a href="/joueur">&#x1F464; Joueurs</a>'
        '</div>')
 
@@ -278,11 +281,16 @@ HEAD = """
 {% endif %}
 </div>
 {{ nav|safe }}
+<script>window.POKER_ETAPES = {{ timer_etapes|tojson }};</script>
+<script>window.POKER_SONS = {{ timer_sons|tojson }};</script>
+<script defer src="/static/timer.js"></script>
 """
 def page(titre, corps, **ctx):
     """Assemble l'en-tête commun et le corps de la page (autoescape Jinja actif)."""
     ctx.setdefault("role", session.get("role") or "")
     ctx.setdefault("nom", session.get("nom") or "")
+    ctx.setdefault("timer_etapes", _timer_etapes())
+    ctx.setdefault("timer_sons", _timer_sons())
     return render_template_string(HEAD + corps, titre=titre, nav=NAV, **ctx)
 
 # ---------- Page : classement général ----------
@@ -438,6 +446,200 @@ def liste_soirees():
         soirees.append(dict(f, lignes=lignes))
     return page("Classement Poker - Soirées", SOIREES, soirees=soirees,
                 saisons=saisons, saison=saison, admin=role_courant() == "admin")
+
+# ---------- Page : timer des blinds ----------
+
+DEFAUT_TIMER = [
+    {"type": "blind", "sb": 10, "bb": 20, "duree": 20},
+    {"type": "blind", "sb": 20, "bb": 40, "duree": 20},
+    {"type": "pause", "duree": 10},
+    {"type": "blind", "sb": 40, "bb": 80, "duree": 20},
+    {"type": "blind", "sb": 80, "bb": 160, "duree": 20},
+]
+
+def _timer_etapes():
+    with closing(db()) as c:
+        row = c.execute("SELECT valeur FROM parametres WHERE cle='timer_etapes'").fetchone()
+    if row:
+        try:
+            etapes = json.loads(row["valeur"])
+            if isinstance(etapes, list) and etapes:
+                return etapes
+        except ValueError:
+            pass
+    return DEFAUT_TIMER
+
+EXTENSIONS_SONS = {".mp3", ".wav", ".ogg", ".m4a", ".flac"}
+
+def _timer_sons():
+    dossier = os.path.join(app.root_path, "static", "sons")
+    if not os.path.isdir(dossier):
+        return []
+    return sorted(f for f in os.listdir(dossier)
+                  if os.path.splitext(f)[1].lower() in EXTENSIONS_SONS)
+
+def _etapes_du_form(form):
+    claves = ("type", "sb", "bb", "duree")
+    listes = [form.getlist(k) for k in claves]
+    if len({len(l) for l in listes}) != 1:
+        return None
+    return [dict(zip(claves, vals)) for vals in zip(*listes)]
+
+def _valider_etapes(rows):
+    if rows is None:
+        return None, "Requête invalide."
+    if not 1 <= len(rows) <= 100:
+        return None, "Le nombre d'étapes doit être entre 1 et 100."
+    etapes = []
+    for e in rows:
+        d = e["duree"].strip()
+        if not re.fullmatch(r"[0-9]+", d) or not 1 <= int(d) <= 240:
+            return None, "La durée de chaque étape doit être un entier entre 1 et 240 minutes."
+        if e["type"] == "blind":
+            sb, bb = e["sb"].strip(), e["bb"].strip()
+            if not re.fullmatch(r"[0-9]+", sb) or not re.fullmatch(r"[0-9]+", bb):
+                return None, "Les blinds doivent être des nombres entiers positifs."
+            if int(bb) < int(sb):
+                return None, "La grosse blind doit être supérieure ou égale à la petite blind."
+            etapes.append({"type": "blind", "sb": int(sb), "bb": int(bb), "duree": int(d)})
+        elif e["type"] == "pause":
+            etapes.append({"type": "pause", "duree": int(d)})
+        else:
+            return None, "Type d'étape inconnu."
+    if not any(e["type"] == "blind" for e in etapes):
+        return None, "Ajoutez au moins un niveau de blind."
+    return etapes, None
+
+REGLAGES_TIMER = """
+{% macro ligne(e) %}
+<div class="ligne">
+  <input type="hidden" name="type" value="{{ e.type }}">
+  <span class="t-label">{{ 'Niveau' if e.type == 'blind' else 'Pause' }}</span>
+  {% if e.type == 'blind' %}
+  <input type="number" step="1" min="0" name="sb" value="{{ e.sb }}" title="Petite blind">
+  <input type="number" step="1" min="0" name="bb" value="{{ e.bb }}" title="Grosse blind">
+  {% else %}
+  <input type="hidden" name="sb" value="">
+  <input type="hidden" name="bb" value="">
+  {% endif %}
+  <input type="number" step="1" min="1" name="duree" value="{{ e.duree }}" title="Durée en minutes">
+  <button type="button" class="suppr" title="Retirer cette étape">&#x2715;</button>
+</div>
+{% endmacro %}
+<style>
+.ligne .t-label{flex:2;font-weight:600;color:#d8c9b4}
+</style>
+<h1>&#x2699; Réglages du timer</h1>
+<form method="post" action="/timer/reglages">
+  {% if erreur %}<p class="erreur">{{ erreur }}</p>{% endif %}
+  <p class="info">Niveaux de blind (petite / grosse blind) et pauses, dans l'ordre du tournoi.
+     La durée de chaque étape est en minutes.</p>
+  <div class="entetes">
+    <span class="h-j">Étape</span>
+    <span class="h-p">SB</span>
+    <span class="h-p">BB</span>
+    <span class="h-p">Min</span>
+    <span class="h-x"></span>
+  </div>
+  <div id="lignes">
+    {% for e in etapes %}{{ ligne(e) }}{% endfor %}
+  </div>
+  <button type="button" id="add-blind" class="secondaire">&#xFF0B; Ajouter un niveau</button>
+  <button type="button" id="add-pause" class="secondaire">&#x23F8; Ajouter une pause</button>
+  <button type="submit">Enregistrer</button>
+</form>
+<template id="modele-blind">
+  <div class="ligne">
+    <input type="hidden" name="type" value="blind">
+    <span class="t-label">Niveau</span>
+    <input type="number" step="1" min="0" name="sb" value="20" title="Petite blind">
+    <input type="number" step="1" min="0" name="bb" value="40" title="Grosse blind">
+    <input type="number" step="1" min="1" name="duree" value="20" title="Durée en minutes">
+    <button type="button" class="suppr" title="Retirer cette étape">&#x2715;</button>
+  </div>
+</template>
+<template id="modele-pause">
+  <div class="ligne">
+    <input type="hidden" name="type" value="pause">
+    <span class="t-label">Pause</span>
+    <input type="hidden" name="sb" value="">
+    <input type="hidden" name="bb" value="">
+    <input type="number" step="1" min="1" name="duree" value="10" title="Durée en minutes">
+    <button type="button" class="suppr" title="Retirer cette étape">&#x2715;</button>
+  </div>
+</template>
+<script>
+(function () {
+  var conteneur = document.getElementById('lignes');
+  document.getElementById('add-blind').addEventListener('click', function () {
+    conteneur.appendChild(document.getElementById('modele-blind').content.cloneNode(true));
+  });
+  document.getElementById('add-pause').addEventListener('click', function () {
+    conteneur.appendChild(document.getElementById('modele-pause').content.cloneNode(true));
+  });
+  conteneur.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('suppr')) return;
+    var l = e.target.closest('.ligne');
+    if (conteneur.children.length > 1) l.remove();
+  });
+})();
+</script>
+<p class="petit"><a href="/timer">&#x2190; Retour au timer</a></p>
+"""
+
+TIMER = """
+<style>
+#t-temps{font-size:4em;font-weight:700;color:#ffa63d;text-align:center;margin:12px 0;
+  font-variant-numeric:tabular-nums;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+#t-blinds{font-size:2em;font-weight:700;text-align:center;color:#f3ede4}
+#t-niveau,#t-suivant{text-align:center}
+.t-controles{display:flex;gap:8px;justify-content:center;margin:16px 0;flex-wrap:wrap}
+.t-controles button{width:auto;min-width:64px;padding:12px 16px;font-size:1.1em}
+#t-play{min-width:150px}
+.t-options{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.t-options label{display:flex;align-items:center;gap:6px;margin:0}
+.t-options input{width:auto;margin:0}
+.t-options button{width:auto}
+.t-options select{width:auto;margin:0}
+</style>
+<h1>&#x23F1; Timer des blinds</h1>
+<p class="info" id="t-niveau"></p>
+<div id="t-temps">--:--</div>
+<div id="t-blinds"></div>
+<p class="info" id="t-suivant"></p>
+<div class="t-controles">
+  <button type="button" id="t-prev" title="Étape précédente">&#x23EE;</button>
+  <button type="button" id="t-play">&#x25B6; Démarrer</button>
+  <button type="button" id="t-next" title="Étape suivante">&#x23ED;</button>
+  <button type="button" id="t-reset" class="secondaire" title="Revenir au début">&#x21BA;</button>
+</div>
+<div class="t-options">
+  <label><input type="checkbox" id="t-son" checked> Son aux changements</label>
+  <label>Son <select id="t-son-choisi"></select></label>
+  <button type="button" id="t-son-test" class="secondaire">&#x1F50A; Tester</button>
+  <button type="button" id="t-full" class="secondaire">&#x26F6; Plein écran</button>
+</div>
+{% if admin %}<a class="bouton" href="/timer/reglages">&#x2699; Réglages du timer</a>{% endif %}
+"""
+
+@app.route("/timer")
+def timer():
+    return page("Classement Poker - Timer", TIMER, admin=role_courant() == "admin")
+
+@app.route("/timer/reglages", methods=["GET", "POST"])
+@admin_requis
+def reglages_timer():
+    if request.method == "POST":
+        rows = _etapes_du_form(request.form)
+        etapes, erreur = _valider_etapes(rows)
+        if erreur:
+            return page("Timer - Réglages", REGLAGES_TIMER,
+                        etapes=rows or [], erreur=erreur), 400
+        with closing(db()) as c, c:
+            c.execute("INSERT OR REPLACE INTO parametres (cle, valeur) VALUES ('timer_etapes', ?)",
+                      (json.dumps(etapes),))
+        return redirect("/timer")
+    return page("Timer - Réglages", REGLAGES_TIMER, etapes=_timer_etapes(), erreur=None)
 
 # ---------- Outils de validation ----------
 
